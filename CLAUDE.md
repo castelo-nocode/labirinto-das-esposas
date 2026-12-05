@@ -12,16 +12,22 @@ documentação são em português do Brasil; mantenha assim.
 ## Comandos
 
 - **Gerar os arquivos jogáveis:** `python3 tools/build.py`. Escreve `dist/jogo-das-noivas.html` e
-  `dist/jogo-celular.html`, cada um em um único arquivo que funciona sem internet. Rode depois de
-  qualquer mudança em `src/`, `config.js` ou `assets/`. Os arquivos de `dist/` são versionados e são
-  o que se abre no dia da festa.
+  `dist/jogo-celular.html`, cada um em um único arquivo que funciona sem internet. `dist/` fica fora
+  do git (é gerado depois de juntar as jornadas, para não dar conflito) e é o que se abre na festa.
 - **Desenvolver:** sirva a raiz por HTTP (ex.: `python3 -m http.server`) e abra `index.html` ou
-  `index-solo.html`. Nesse modo os assets vêm de `assets/`.
+  `index-solo.html`. Nesse modo os assets vêm de `assets/`. `index.html?testar=Nome` começa a
+  partida sozinha com a esposa ao lado desse marido e, depois da aventura, a leva até o obstáculo dele.
+- **Conferir jornadas:** `node tools/checar.js [Nome]` valida os arquivos de `maridos/` (sintaxe,
+  `certa` dentro das opções, imagens e fotos existentes, nomes repetidos).
+- **Duração:** `node tools/duracao.js [tamanhos...]` simula partidas com o `config.js`, os maridos e
+  o `src/maze.js` reais. A partida foi desenhada para ~15 min; os tempos de pessoa (`HUMANO`) são
+  palpites a recalibrar depois de um teste real.
 - **Regerar imagens e sons:** `tools/make_assets.py` gera os assets a partir de `fonte_assets/` e
   sobrescreve os arquivos em `assets/`. Os outros scripts geram peças isoladas: `meu_boneco.py`,
   `boneco_ogro.py`, `boneco_bruno.py` e `esposas.py` fazem bonecos, `festa.py` a batida padrão da festa
   e `vinheta.py` a vinheta de encontro. Eles precisam de Pillow e, para áudio, de `ffmpeg`.
-- Não há testes, lint nem package manager. Para conferir sintaxe, use `node --check src/<arquivo>.js`.
+- Não há testes automatizados, lint nem package manager. Para conferir sintaxe, use
+  `node --check src/<arquivo>.js`.
 
 ## Arquitetura
 
@@ -43,9 +49,9 @@ documentação são em português do Brasil; mantenha assim.
   `src/scenes-menu.js`. `Maze.generate` (`src/maze.js`) gera um único labirinto por semente, e cada
   time joga numa cópia dele. A ordem dos noivos garante que a picareta aparece antes da pedra.
 - **Música:** `Music` (`src/scenes-menu.js`) toca as faixas do Phaser e decide entre labirinto e
-  batalha conforme o `Match`. `Songs` (`src/disco.js`) toca a festa e os créditos por `<audio>`:
-  primeiro o arquivo escolhido no título (salvo no IndexedDB), senão `CONFIG.festa.musica` ou
-  `CONFIG.creditos.musica`. `CONFIG.festa.bpm` sincroniza as luzes da festa. O navegador só libera o
+  batalha conforme o `Match`. `Songs` (`src/disco.js`) toca `CONFIG.festa.musica` e
+  `CONFIG.creditos.musica` por `<audio>`. O modo festa e essas músicas são surpresas: nenhuma tela,
+  dica ou botão pode revelar que existem (no celular, a festa abre com A e B juntos). `CONFIG.festa.bpm` sincroniza as luzes da festa. O navegador só libera o
   som depois de um gesto do usuário, e `src/main.js` cuida disso, inclusive no iPhone.
 - **Controles:** `src/input.js` unifica teclado e gamepad por time (`Input` e `TeamInput`). Os
   números dos botões do controle ficam em `CONFIG.controle`. A cena `controles` testa e calibra os
@@ -58,3 +64,29 @@ Quase toda a personalização fica em `config.js`: times, noivos (boneco, prêmi
 próprio arquivo. `roteiro/index.html` é uma página à parte, para os noivos escreverem as aventuras
 com ajuda de uma IA. Ao adicionar sons ou imagens de terceiros, registre a licença no README
 (a base vem do Monster Tamer, licença MIT, em `fonte_assets/LICENSE-monster-tamer.txt`).
+
+## Jornadas dos maridos
+
+- Cada marido fica em `maridos/NN-nome.js` e chama `marido({...})` (definido no `config.js`), que o
+  coloca em `CONFIG.noivos`. As 8 vagas já estão listadas nos dois HTML, para que ninguém precise
+  editar arquivos compartilhados. Cada marido trabalha na sua worktree ou branch (`jornada/<nome>`)
+  e mexe só no seu arquivo; veja `maridos/LEIAME.md`.
+- `time: 1|2` coloca o marido só no labirinto daquele time; sem `time`, ele aparece nos dois.
+  `Match.mazes[t]` tem um labirinto por time, com a mesma semente e portanto a mesma planta, mas
+  cada um com os seus maridos. Use `needGrooms(team)` e `Match.mazes[this.team]`, nunca um labirinto
+  único.
+- `obstaculo` (dentro do marido) vira um bloqueio no caminho certo, resolvido quando ele está
+  seguindo a esposa. `src/maze.js` põe esse marido numa sala fora do caminho, alcançável antes do
+  obstáculo (sem passar por pedras nem pelos obstáculos seguintes). Isso garante que a partida
+  sempre tem solução; mantenha essa garantia ao mexer no gerador.
+- Bonecos (`boneco: 'nome'` → `assets/noivo_nome.png` e `noivo_nome_mundo.png`) e desenhos de
+  obstáculo (`imagem: 'nome'` → `assets/nome.png`) são carregados pelo nome em `src/scenes-menu.js`.
+
+## Ritmo e vibração
+
+- As ajudas por tempo (`CONFIG.regras.ajudas`: bússola, todas as tochas, saída livre) ficam em
+  `UI.checkHelp()`. Elas só disparam com o time andando, nunca no meio de um diálogo.
+- Vibração: use `Input.buzz(team, 'tipo')`, que reúne os padrões num lugar só, ou
+  `Input.pattern(team, [[ms, força, pausa]...])`. O radar do coração (`World.heartbeat`) pulsa
+  conforme a distância andando até o marido mais próximo (`CONFIG.controle.radar`).
+  `CONFIG.controle.vibrar: false` desliga tudo.

@@ -21,7 +21,6 @@
       });
       game.events.on('prestep', () => Input.update());
       window.game = game;
-      Songs.loadSaved();
       if (window.onGameReady) window.onGameReady(game);
     });
 })();

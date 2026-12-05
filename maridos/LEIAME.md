@@ -1,0 +1,92 @@
+# Jornadas dos maridos
+
+Cada marido tem **um arquivo só dele** nesta pasta (`01-nego.js`, `02-bruno.js`...). Ali fica tudo
+da sua parte do jogo: falas, perguntas, luta, prêmio e o seu obstáculo. Como cada um mexe só no
+próprio arquivo, as jornadas se juntam sem conflito.
+
+As vagas `05` a `08` estão vazias (`ativo: false`). Quem pegar uma vaga troca para `ativo: true`,
+coloca o próprio nome e escreve a jornada.
+
+## Como escrever
+
+```js
+marido({
+  nome: 'Bruno',
+  time: 2,              // 1 = time da esquerda, 2 = time da direita; sem "time" = nos dois
+  boneco: 3,            // 1 a 6 = bonecos prontos; ou o nome de um boneco desenhado (ex.: 'bruno')
+  foto: '',             // opcional: 'fotos/bruno.jpg' aparece no lugar do retrato
+  premio: 'tocha',      // 'tocha', 'picareta', 'bussola' ou um texto ("Um shot de tequila!")
+  premioReal: '',       // opcional: um prêmio extra, da vida real
+  desculpas: ['Esqueci!'], // opcional: as "desculpas" que ele usa como ataque na luta
+  aventura: [
+    'texto',                                        // o marido fala
+    { narrador: 'texto' },                          // narração
+    { pergunta: '...?', certa: 1 },                 // SIM (1) ou NÃO (2)
+    { pergunta: '...?', opcoes: ['A', 'B', 'C', 'D'], certa: 3 }, // alternativas (2 a 4)
+    //   em qualquer pergunta, opcional: acertou: 'texto', errou: 'texto'
+    { luta: true },                                 // mini-batalha que termina com a aliança
+  ],
+  obstaculo: {          // opcional: fica no caminho e só sai com este marido junto
+    imagem: 'louca',    // 'louca' ou 'toalha' (ou um desenho novo, veja abaixo)
+    bloqueado: ['O que aparece quando o time chega sem ele.'],
+    resolve: ['O que ele fala quando resolve.', { narrador: 'O que acontece.' }],
+  },
+});
+```
+
+Cada marido rende **1 a 2 minutos** de jogo: umas 3 a 6 perguntas, falas curtas e, se quiser, uma
+luta. A partida inteira foi pensada para uns 15 minutos com 4 maridos por time.
+
+## Testar só a sua jornada
+
+Na pasta do jogo (a sua worktree):
+
+```
+node tools/checar.js Bruno                 # confere erros de escrita, resposta certa, imagens
+python3 -m http.server 8002                # use uma porta diferente de cada um (8001, 8002...)
+```
+
+Abra `http://localhost:8002/index.html?testar=Bruno`. A partida começa sozinha, com a esposa do
+lado do seu marido. Depois da aventura, ela é levada até o seu obstáculo. Teclado: o time da
+esquerda usa W A S D + F, e o da direita usa as setas + K.
+
+## Trabalhar em paralelo (uma worktree por marido)
+
+Quem coordena, na pasta principal do jogo, cria uma worktree para cada um:
+
+```
+git worktree add ../labirinto-bruno -b jornada/bruno
+git worktree add ../labirinto-nego  -b jornada/nego
+```
+
+Cada marido abre a sua pasta (`../labirinto-bruno`), edita **só** `maridos/NN-seu-nome.js`, testa e
+faz commit na sua branch. Arquivos novos (fotos, desenhos) levam o seu nome: `fotos/bruno.jpg`,
+`assets/noivo_bruno.png`, `tools/boneco_bruno.py`.
+
+Não mexa em `config.js`, `src/` nem nos `index*.html`: são de todos. Se precisar mudar algo ali,
+peça para quem coordena fazer isso no `main`.
+
+Para juntar, na pasta principal, no `main`:
+
+```
+git merge jornada/bruno
+git merge jornada/nego
+node tools/checar.js         # todas as jornadas juntas
+node tools/duracao.js        # quanto a partida deve durar
+python3 tools/build.py       # gera os arquivos jogáveis em dist/
+git worktree remove ../labirinto-bruno   # quando terminar
+```
+
+A pasta `dist/` fica fora do git: ela é gerada pelo `build.py` depois de juntar tudo. Por isso
+ninguém tem conflito nela.
+
+Se cada um estiver no próprio computador, em vez da worktree use um clone e a branch:
+`git switch -c jornada/bruno`, depois `git push -u origin jornada/bruno`, e quem coordena junta.
+
+## Desenhos novos
+
+- **Boneco próprio:** copie `tools/boneco_bruno.py` para `tools/boneco_seunome.py`, mude as cores
+  e o nome dos arquivos, e rode o script. Ele gera `assets/noivo_seunome.png` (retrato) e
+  `assets/noivo_seunome_mundo.png` (andando). Depois use `boneco: 'seunome'`.
+- **Obstáculo novo:** desenhe uma imagem de 16x16 em `assets/nome.png` (veja `tools/obstaculos.py`)
+  e use `imagem: 'nome'`.

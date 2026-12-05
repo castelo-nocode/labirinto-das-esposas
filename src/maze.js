@@ -34,8 +34,25 @@
     return { dist, prev };
   }
 
-  function generate(cells, seed, wizardsCfg, groomsCfg) {
+  // obstáculos do config.js com o índice do marido responsável (pelo nome); ignora os sem marido
+  function resolveObstacles(obstaclesCfg, groomsCfg, inTeam) {
+    const norm = (s) => String(s || '').trim().toLowerCase();
+    return (obstaclesCfg || []).map((o, idx) => ({ idx, groomIdx: groomsCfg.findIndex((g, k) => inTeam(k) && norm(g.nome) === norm(o.marido)) }))
+      .filter((o, k, all) => o.groomIdx >= 0 && all.findIndex((p) => p.groomIdx === o.groomIdx) === k);
+  }
+
+  // marido k está no labirinto deste time? (time: 1 ou 2 no config.js; sem time = nos dois)
+  function groomInTeam(cfg, team) {
+    return team == null || cfg.time == null || cfg.time === '' || Number(cfg.time) === team + 1;
+  }
+
+  // team: 0 ou 1 (cada time tem os seus maridos); null = todos os maridos (versão de celular).
+  // Com a mesma semente, a planta do labirinto é igual para os dois times.
+  function generate(cells, seed, wizardsCfg, groomsCfg, obstaclesCfg, team) {
     groomsCfg = groomsCfg || [];
+    const inTeam = (k) => groomInTeam(groomsCfg[k], team);
+    const obsList = resolveObstacles(obstaclesCfg, groomsCfg, inTeam);
+    const sideIdx = new Set(obsList.map((o) => o.groomIdx)); // maridos que ficam num corredor lateral
     const r = rng(seed);
     const pick = (arr) => arr[Math.floor(r() * arr.length)];
     const w = cells * 2 + 1, h = w;
@@ -75,12 +92,14 @@
     const path = [];
     for (let c = exit.y * w + exit.x; c >= 0; c = d0.prev[c]) path.unshift({ x: c % w, y: (c / w) | 0 });
 
-    // noivos ficam no caminho certo, espalhados do começo ao fim (sempre numa "sala")
+    // noivos ficam no caminho certo, espalhados do começo ao fim (sempre numa "sala").
+    // Quem é responsável por um obstáculo vai para um corredor lateral (mais abaixo).
     const centers = path.map((p, i) => ({ ...p, i })).filter((p) => p.x % 2 === 1 && p.y % 2 === 1);
     const grooms = [];
-    const n = groomsCfg.length;
-    groomsCfg.forEach((cfg, k) => {
-      const frac = n === 1 ? 0.5 : 0.14 + (0.8 * k) / (n - 1);
+    const onPathCfg = groomsCfg.map((cfg, k) => k).filter((k) => inTeam(k) && !sideIdx.has(k));
+    const n = onPathCfg.length;
+    onPathCfg.forEach((k, pos) => {
+      const frac = n === 1 ? 0.5 : 0.14 + (0.8 * pos) / (n - 1);
       let target = Math.round(path.length * frac);
       target = Math.min(Math.max(target, 6), path.length - 3);
       let best = null;
@@ -110,6 +129,68 @@
       tiles[gate.y][gate.x] = T.ROCK;
     }
     const onPath = new Set(path.map((p) => p.x + ',' + p.y));
+    const key = (p) => p.x + ',' + p.y;
+
+    // alcance a partir da entrada sem passar por pedras nem pelos obstáculos em "blocked"
+    const reach = (blocked) => bfs(tiles, w, h, start.x, start.y, (t, x, y) => isFloor(t) && t !== T.ROCK && !blocked.has(x + ',' + y)).dist;
+
+    // OBSTÁCULOS (louça suja, toalha molhada...): ficam no caminho certo e só saem da frente quando
+    // o marido responsável estiver seguindo a esposa. Ele fica numa sala fora do caminho, que dá
+    // para alcançar antes desse obstáculo (o time esbarra no obstáculo e precisa ir buscá-lo).
+    const obstacles = [];
+    if (obsList.length) {
+      // distância de cada casa até o caminho certo, e em que ponto do caminho o corredor sai
+      const dPath = new Array(w * h).fill(-1), attach = new Array(w * h).fill(-1);
+      const q = path.map((p, i) => { const c = p.y * w + p.x; dPath[c] = 0; attach[c] = i; return c; });
+      for (let k = 0; k < q.length; k++) {
+        const c = q[k], x = c % w, y = (c / w) | 0;
+        for (const [dx, dy] of DIRS) {
+          const nx = x + dx, ny = y + dy, nc = ny * w + nx;
+          if (dPath[nc] >= 0 || !isFloor(tiles[ny][nx])) continue;
+          dPath[nc] = dPath[c] + 1; attach[nc] = attach[c]; q.push(nc);
+        }
+      }
+      const taken = (i) => grooms.some((g) => !g.side && Math.abs(g.i - i) < 3) || (gate && Math.abs(gi - i) < 3) ||
+        obstacles.some((o) => Math.abs(o.i - i) < 5);
+      const usedRooms = new Set();
+      obsList.forEach((o, j) => {
+        const target = Math.round(path.length * (0.2 + (0.6 * (j + 1)) / (obsList.length + 1)));
+        let oi = -1;
+        for (let d = 0; d < path.length && oi < 0; d++) {
+          for (const i of [target + d, target - d]) {
+            if (i < 8 || i > path.length - 4 || taken(i)) continue;
+            if (path[i].x % 2 === 1 && path[i].y % 2 === 1) continue; // num corredor, não numa sala
+            oi = i; break;
+          }
+        }
+        if (oi < 0) return; // labirinto pequeno demais: este obstáculo fica de fora
+        const ob = { ...path[oi], i: oi, idx: o.idx, groomIdx: o.groomIdx };
+        // sala do marido: fora do caminho, alcançável sem passar por este obstáculo (nem pelos seguintes)
+        const blocked = new Set(obstacles.map(key).concat(key(ob)));
+        const dist = reach(blocked);
+        const prevI = obstacles.length ? obstacles[obstacles.length - 1].i : 0;
+        let best = null, bestScore = -1;
+        for (let cy = 0; cy < cells; cy++) for (let cx = 0; cx < cells; cx++) {
+          const x = cx * 2 + 1, y = cy * 2 + 1, c = y * w + x;
+          if (onPath.has(x + ',' + y) || dist[c] < 0 || usedRooms.has(x + ',' + y) || dPath[c] < 2) continue;
+          const open = DIRS.filter(([dx, dy]) => isFloor(tiles[y + dy][x + dx]));
+          // prefere: corredor que sai do caminho entre o obstáculo anterior e este; fundo; beco sem saída
+          const score = dPath[c] + (open.length === 1 ? 4 : 0) + (attach[c] >= prevI && attach[c] < oi ? 100 : 0);
+          if (score > bestScore) { bestScore = score; best = { x, y, i: attach[c], open: open[0] }; }
+        }
+        if (!best) return;
+        usedRooms.add(key(best));
+        const [ox, oy] = best.open;
+        const facing = oy < 0 ? 'up' : oy > 0 ? 'down' : ox < 0 ? 'left' : 'right';
+        grooms.push({ x: best.x, y: best.y, i: best.i, facing, idx: o.groomIdx, side: true, obstacle: obstacles.length });
+        obstacles.push(ob);
+      });
+      grooms.sort((a, b) => a.i - b.i);
+    }
+    const sideGroomsOk = () => grooms.filter((g) => g.side).every((g) => {
+      const blocked = new Set(obstacles.slice(g.obstacle).map(key));
+      return reach(blocked)[g.y * w + g.x] >= 0;
+    });
 
     const noRock = (t) => isFloor(t) && t !== T.ROCK;
     const regionA = bfs(tiles, w, h, start.x, start.y, noRock).dist;
@@ -124,7 +205,7 @@
     }
 
     const wizards = [];
-    const used = new Set();
+    const used = new Set(grooms.filter((g) => g.side).map(key)); // salas dos maridos laterais não viram lugar de mago
     const farEnough = (c) => wizards.every((m) => Math.abs(m.x - c.x) + Math.abs(m.y - c.y) >= 6);
     let torchCount = 0;
     wizardsCfg.forEach((cfg, idx) => {
@@ -144,7 +225,7 @@
       const facing = c.open[1] < 0 ? 'up' : c.open[1] > 0 ? 'down' : c.open[0] < 0 ? 'left' : 'right';
       wizards.push({ x: c.x, y: c.y, facing, idx, ...cfg });
     });
-    const wizardAt = new Set(wizards.map((m) => m.x + ',' + m.y).concat(grooms.map((g) => g.x + ',' + g.y)));
+    const wizardAt = new Set(wizards.map(key).concat(grooms.map(key), obstacles.map(key)));
 
     // pedras extras em corredores laterais (sem prender o mago da picareta)
     const corridors = [];
@@ -156,14 +237,13 @@
     }
     const pickWiz = wizards.find((m) => m.recompensa === 'picareta');
     const extra = Math.max(2, Math.round(cells / 3));
-    for (let i = 0, tries = 0; i < extra && tries < 200; tries++) {
+    for (let i = 0, tries = 0; i < extra && tries < 200 && corridors.length; tries++) {
       const c = pick(corridors);
       if (tiles[c.y][c.x] !== T.FLOOR) continue;
       tiles[c.y][c.x] = T.ROCK;
-      if (pickWiz) {
-        const reach = bfs(tiles, w, h, start.x, start.y, noRock).dist;
-        if (reach[pickWiz.y * w + pickWiz.x] < 0) { tiles[c.y][c.x] = T.FLOOR; continue; }
-      }
+      // a pedra não pode prender o mago da picareta nem um marido que abre um obstáculo
+      const blocksWizard = pickWiz && bfs(tiles, w, h, start.x, start.y, noRock).dist[pickWiz.y * w + pickWiz.x] < 0;
+      if (blocksWizard || !sideGroomsOk()) { tiles[c.y][c.x] = T.FLOOR; continue; }
       i++;
     }
 
@@ -193,8 +273,14 @@
     tiles[start.y][start.x] = T.START;
     tiles[exit.y][exit.x] = T.EXIT;
 
-    return { w, h, tiles, start, exit, wizards, grooms, gate, pathLength: path.length };
+    for (const o of obstacles) if (tiles[o.y][o.x] === T.FLOOR2) tiles[o.y][o.x] = T.FLOOR;
+    return { w, h, tiles, start, exit, wizards, grooms, obstacles, gate, pathLength: path.length };
   }
 
-  window.Maze = { T, generate };
+  // obstáculos vêm dentro de cada marido (campo "obstaculo" no arquivo dele em maridos/)
+  function obstaclesOf(noivos) {
+    return (noivos || []).filter((n) => n.obstaculo).map((n) => Object.assign({}, n.obstaculo, { marido: n.nome }));
+  }
+
+  window.Maze = { T, generate, groomInTeam, obstaclesOf };
 })();

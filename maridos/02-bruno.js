@@ -1,0 +1,37 @@
+// JORNADA DO BRUNO — só o Bruno edita este arquivo (assim ninguém briga no merge).
+// Como escrever: veja maridos/LEIAME.md. Para testar só esta jornada:
+//   index.html?testar=Bruno
+
+marido({
+  nome: 'Bruno', time: 2, boneco: 'bruno', foto: '', premio: 'tocha', premioReal: 'Uma dança com o Bruno!',
+  // desculpas que ele usa como "ataque" na luta (se não tiver, usa a lista geral lá embaixo)
+  desculpas: ['Eu esqueci!', 'Comecei outra coisa...', 'É o TDAH!', 'Já ia lavar!'],
+  aventura: [
+    { narrador: 'Praia do Rosa, dezembro de 2018. Na festa, um cara de camisa azul vem cambaleando até a equipe.' },
+    'Oi, eu sou o Bruno! Minha dança é nível 1, mas a chegaceira é nível 9. Bora dançar?',
+    { pergunta: 'A Nick recusou a dança. O que o Bruno fez em seguida?', opcoes: ['Foi embora triste', 'Pediu o número dela', 'Dançou sozinho', 'Fingiu um desmaio'], certa: 2,
+      acertou: 'Dança nível 1, chegaceira nível 9. Funcionou!', errou: 'Que nada! Eu não desisto fácil assim. Tenta de novo.' },
+    { narrador: 'Toda sexta-feira o celular apita. É o Bruno: "Vai fazer alguma coisa hoje?"' },
+    { pergunta: 'Mais uma sexta, mais uma mensagem do Bruno. Aceitar o convite?', certa: 1,
+      acertou: 'Finalmente! Foram só 3 meses de mensagens.', errou: 'Tudo bem, sexta que vem eu pergunto de novo. Vai fazer algo hoje?' },
+    { pergunta: 'Onde foi o primeiro beijo do Bruno e da Nick?', opcoes: ['Na Praia do Rosa', 'Numa pracinha em Floripa', 'Num barco na Indonésia', 'Na cozinha de casa'], certa: 2,
+      acertou: 'Isso! Do lado do escorregador, no meio dos universitários.', errou: 'Errou! Dica: tinha escorregador e universitário bebendo na rua.' },
+    { pergunta: 'Quem recebe as visitas lá em casa tentando morder?', opcoes: ['O Bruno', 'A Nick', 'O Dino', 'O vizinho'], certa: 3,
+      acertou: 'O Dino! Bravo, mas é o nosso cachorrinho.', errou: 'Eu não mordo ninguém! Tenta de novo.' },
+    { pergunta: 'O Bruno lavou a louça antes de vir pra esta festa?', certa: 2,
+      acertou: 'Como vocês sabem? Comecei outra coisa e esqueci...', errou: 'Quem dera! Eu esqueci. Tenta de novo.' },
+    { narrador: 'A Nick viu a pia cheia de louça. O Bruno já vem com as desculpas prontas!' },
+    { luta: true },
+    'Vocês venceram! O prêmio é uma dança comigo. Nível 1, mas com muito amor!',
+  ],
+  // obstáculo: fica no caminho e só sai com este marido junto (veja maridos/LEIAME.md)
+  obstaculo: {
+    imagem: 'louca',
+    bloqueado: ['Uma pilha enorme de LOUÇA SUJA bloqueia o corredor!', 'Tem até um prato com molho de três dias...'],
+    resolve: [
+      'Eu ia lavar, juro! Só comecei outra coisa antes...',
+      { narrador: 'O Bruno arregaça as mangas e lava a louça inteira. Até o copo do canto!' },
+      'Pronto, amor. Brilhando! Pode passar.',
+    ],
+  },
+});

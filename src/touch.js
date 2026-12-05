@@ -32,10 +32,17 @@
   pad.addEventListener('pointercancel', padUp);
 
   // ---------- A, B e falar
+  // MODO FESTA escondido: A e B apertados juntos liga (e desliga) a festa. Nada na tela avisa.
+  const held = new Set();
+  const festa = () => { Input.press('festa'); setTimeout(() => Input.release('festa'), 60); };
   for (const [id, b] of [['#btnA', 'a'], ['#btnB', 'b'], ['#btnFalar', 'falar']]) {
     const el = $(id);
-    el.addEventListener('pointerdown', (e) => { stop(e); el.setPointerCapture(e.pointerId); el.classList.add('on'); Input.press(b); });
-    const up = () => { el.classList.remove('on'); Input.release(b); };
+    el.addEventListener('pointerdown', (e) => {
+      stop(e); el.setPointerCapture(e.pointerId); el.classList.add('on'); Input.press(b);
+      held.add(b);
+      if (held.has('a') && held.has('b')) festa();
+    });
+    const up = () => { el.classList.remove('on'); Input.release(b); held.delete(b); };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
   }
@@ -62,8 +69,6 @@
       try { localStorage.setItem('noivas-mudo', muted ? '1' : '0'); } catch (e) { /* ok */ }
     });
 
-    // modo festa: um toque liga, outro desliga
-    $('#btnFesta').addEventListener('click', () => { Input.press('festa'); setTimeout(() => Input.release('festa'), 60); });
 
     const ini = $('#btnInicio');
     let armed = 0;

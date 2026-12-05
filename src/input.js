@@ -146,11 +146,41 @@
     keyTapped(code) { return frameTaps.has(code); },
     // vibração (controles que suportam; nos outros não faz nada)
     rumble(team, ms, strength) {
+      if (CONFIG.controle && CONFIG.controle.vibrar === false) return;
       const pad = this.padFor(team);
       const act = pad && pad.vibrationActuator;
       if (!act || !act.playEffect) return;
       const s = strength == null ? 0.6 : strength;
       act.playEffect('dual-rumble', { duration: ms || 150, strongMagnitude: s, weakMagnitude: Math.min(1, s + 0.2) }).catch(() => {});
+    },
+    // sequência de vibrações: [[duração ms, força 0-1, pausa depois ms], ...]
+    pattern(team, steps) {
+      if (CONFIG.controle && CONFIG.controle.vibrar === false) return;
+      let t = 0;
+      for (const [ms, s, gap] of steps) { setTimeout(() => this.rumble(team, ms, s), t); t += ms + (gap || 0); }
+    },
+    // padrões usados no jogo (um lugar só, para ficarem coerentes)
+    buzz(team, kind) {
+      const P = {
+        tique: [[70, 0.3]],
+        ja: [[350, 1]],
+        parede: [[40, 0.15]],
+        coracao: [[60, 0.6, 110], [60, 0.4]],
+        acerto: [[60, 0.4, 70], [90, 0.6]],
+        bloqueado: [[120, 0.6, 90], [120, 0.6]],
+        resolvido: [[80, 0.4, 60], [80, 0.6, 60], [250, 1]],
+        golpe: [[180, 0.9]],
+        acertou_golpe: [[90, 0.45]],
+        balanco: [[60, 0.3]],
+        captura: [[100, 0.6, 70], [100, 0.8, 70], [400, 1]],
+        escapou: [[250, 0.7]],
+        ajuda: [[150, 0.5, 100], [150, 0.5]],
+        saida: [[150, 0.6, 80], [150, 0.6, 80], [150, 0.6, 80], [500, 1]],
+        rival: [[50, 0.25, 90], [50, 0.25]],
+        perdeu: [[500, 0.3]],
+        batida: [[50, 0.2]],
+      };
+      if (P[kind]) this.pattern(team, P[kind]);
     },
     // ---------- para a tela de teste/calibração
     padStateOf(pad) { return padState(pad); },

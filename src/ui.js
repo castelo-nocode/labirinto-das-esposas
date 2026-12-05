@@ -47,7 +47,7 @@
     }
 
     refreshHud() {
-      this.hud.count.setText(this.state.captured.length + '/' + needGrooms());
+      this.hud.count.setText(this.state.captured.length + '/' + needGrooms(this.team));
       this.hud.tools.removeAll(true);
       let x = 0;
       for (let i = 0; i < this.state.torches; i++) { this.hud.tools.add(this.add.image(x, 0, 'tocha').setScale(1.5)); x += 22; }
@@ -94,8 +94,13 @@
       const big = txt(this, HALF / 2, H / 2 - 40, '', 64, '#ffffff', { pixel: true, stroke: '#000', strokeThickness: 10 }).setOrigin(0.5).setDepth(80);
       const tick = () => {
         const left = Match.startAt - this.time.now;
-        if (left > 0) { big.setText(String(Math.ceil(left / 1000))); this.time.delayedCall(100, tick); return; }
+        if (left > 0) {
+          const n = Math.ceil(left / 1000);
+          if (n !== this.lastTick) { this.lastTick = n; Input.buzz(this.team, 'tique'); }
+          big.setText(String(n)); this.time.delayedCall(100, tick); return;
+        }
         big.setText('JÁ!');
+        Input.buzz(this.team, 'ja');
         this.mode = 'explore';
         this.tweens.add({ targets: big, alpha: 0, scale: 2, duration: 700, onComplete: () => big.destroy() });
       };
@@ -107,8 +112,9 @@
         this.hud.time.setText(G.fmtTime(this.time.now - Match.startAt));
       }
       if (Input.hasKey('Escape')) { Scenes.backToTitle(this); return; }
+      this.checkHelp();
       if (this.inp.justDown('falar') && this.time.now >= Match.startAt) this.brideSays();
-      // modo festa: qualquer jogador (L1/R1, P ou 🪩); só uma das telas cuida disso
+      // modo festa (surpresa): qualquer jogador (L1/R1, P, ou A+B no celular); só uma das telas cuida disso
       if (this.team === 0 && Input.anyJustDown('festa') && this.time.now >= Match.startAt && Match.winner == null) Disco.toggle(this);
       const showArrow = this.state.compass && this.mode === 'explore' && this.world && this.world.player;
       this.hud.arrow.setVisible(!!showArrow); this.hud.arrowBg.setVisible(!!showArrow);
@@ -120,6 +126,42 @@
       else if (this.waiters.length && (this.inp.justDown('a') || this.inp.justDown('b'))) {
         const w = this.waiters; this.waiters = [];
         w.forEach((r) => r());
+      }
+    }
+
+    // AJUDAS AUTOMÁTICAS (CONFIG.regras.ajudas, em minutos de partida): para a partida não passar
+    // muito do tempo planejado. Só aparecem quando o time está andando (nunca no meio de uma aventura).
+    checkHelp() {
+      const A = CONFIG.regras.ajudas, st = this.state;
+      if (!A || this.mode !== 'explore' || Match.winner != null || st.finishedAt || !this.world || (window.Disco && Disco.on)) return;
+      const min = (this.time.now - Match.startAt) / 60000;
+      const due = (k) => A[k] != null && min >= A[k] && !st.ajudas.has(k);
+      if (due('bussola')) {
+        st.ajudas.add('bussola');
+        if (st.compass) return;
+        st.compass = true;
+        this.refreshHud();
+        Input.buzz(this.team, 'ajuda');
+        this.say(['O tempo está passando! O Mago Cupido mandou uma BÚSSOLA: a seta no canto aponta para o próximo marido.']);
+      } else if (due('visao')) {
+        st.ajudas.add('visao');
+        const max = CONFIG.regras.visao.length - 1;
+        if (st.torches >= max) return;
+        st.torches = max;
+        this.world.setVision(max, true);
+        this.refreshHud();
+        Input.buzz(this.team, 'ajuda');
+        this.say(['Acenderam todas as tochas do templo! Agora dá pra enxergar bem mais longe.']);
+      } else if (due('saida')) {
+        st.ajudas.add('saida');
+        st.saidaLivre = true;
+        st.pickaxe = true;
+        st.compass = true;
+        for (const ob of this.world.obstacles) this.world.clearObstacle(ob);
+        this.world.refreshExit();
+        this.refreshHud();
+        Input.buzz(this.team, 'saida');
+        this.say(['Faltam poucos minutos! A SAÍDA do templo abriu para vocês, mesmo sem todos os maridos.', 'A seta agora aponta para a saída. Corram!']);
       }
     }
 
@@ -199,7 +241,8 @@
       this.state.finishedAt = this.time.now;
       Match.winner = this.team;
       this.mode = 'busy';
-      Input.rumble(this.team, 700, 1);
+      Input.buzz(this.team, 'saida');
+      if (!G.SOLO) Input.buzz(1 - this.team, 'perdeu');
       sfx(this, 'sfx_magia', 0.8);
       this.scene.launch('end');
       this.scene.bringToTop('end');
@@ -271,6 +314,7 @@
         const atk = Phaser.Utils.Array.GetRandom((groom.desculpas && groom.desculpas.length) ? groom.desculpas : CONFIG.ataquesDosNoivos);
         await this.type(`${groom.nome} usou "${atk}"`, 500);
         sfx(this, 'sfx_golpe', 0.5);
+        Input.buzz(this.team, 'golpe');
         this.tweens.add({ targets: gs, x: gs.x - 20, duration: 90, yoyo: true });
         await this.blink(brideImg);
         await setB(bHp - Phaser.Math.Between(9, 20));
@@ -301,6 +345,7 @@
             await this.type('Mas ele se fez de desentendido... errou!');
           } else {
             sfx(this, 'sfx_golpe', 0.7);
+            Input.buzz(this.team, 'acertou_golpe');
             await this.blink(gs);
             const dmg = Phaser.Math.Between(move.dano[0], move.dano[1]);
             const before = gHp;
@@ -317,7 +362,9 @@
           if (caught) {
             await this.type(`Isso! ${groom.nome} foi capturado!`);
             result = 'captured';
+            Input.buzz(this.team, 'captura');
           } else {
+            Input.buzz(this.team, 'escapou');
             await this.type(Phaser.Utils.Array.GetRandom(['Ah não! Ele escapou da aliança!', 'Quase! Ele ainda não está pronto!', 'Ele fugiu do compromisso... de novo!']));
             await groomTurn();
           }
@@ -389,6 +436,7 @@
       const shakes = caught ? 3 : Phaser.Math.Between(0, 2);
       for (let i = 0; i < shakes; i++) {
         await wait(this, 350);
+        Input.buzz(this.team, 'balanco');
         await new Promise((r) => this.tweens.add({ targets: ring, angle: { from: -25, to: 25 }, duration: 120, yoyo: true, onComplete: () => { ring.angle = 0; r(); } }));
       }
       await wait(this, 350);
@@ -542,8 +590,8 @@
       c.add(this.add.circle(96, 125, 58, 0xf8dce4));
       c.add(this.add.image(96, 125, look.portrait).setScale(look.scale));
       c.add(txt(this, 170, 76, groom.nome.toUpperCase().slice(0, 14), 14, '#202030', { pixel: true }));
-      const n = Match.maze.grooms.findIndex((g) => g.idx === groomIdx);
-      c.add(txt(this, 170, 104, `Aventura ${n + 1} de ${Match.maze.grooms.length}`, 26, '#a05070'));
+      const n = Match.mazes[this.team].grooms.findIndex((g) => g.idx === groomIdx);
+      c.add(txt(this, 170, 104, `Aventura ${n + 1} de ${Match.mazes[this.team].grooms.length}`, 26, '#a05070'));
       c.add(txt(this, 170, 134, 'Prêmio: ???', 26, '#6878a8'));
       c.setAlpha(0);
       this.tweens.add({ targets: c, alpha: 1, duration: 250 });
@@ -589,6 +637,7 @@
             const ans = await this.askOptions(step.pergunta, options);
             if (ans === step.certa - 1) {
               sfx(this, 'sfx_magia', 0.5);
+              Input.buzz(this.team, 'acerto');
               await this.type(step.acertou ? `${groom.nome}: ${step.acertou}` : Phaser.Utils.Array.GetRandom(cheers));
               break;
             }
@@ -607,8 +656,10 @@
       this.refreshHud();
       await this.giveItem(groom.premio);
       if (groom.premioReal) await this.giveItem(groom.premioReal);
-      const need = needGrooms();
+      const need = needGrooms(this.team);
       const lines = [`${groom.nome} agora segue a esposa!`];
+      if (!G.SOLO) Input.buzz(1 - this.team, 'rival');
+      if (this.state.captured.length === need) Input.buzz(this.team, 'saida');
       if (this.state.captured.length === need) lines.push('Todos os maridos estão com vocês! A SAÍDA do templo se abriu!');
       else lines.push(`Faltam ${need - this.state.captured.length} marido(s) para abrir a saída.`);
       await this.say(lines, true);

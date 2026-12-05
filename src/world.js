@@ -14,9 +14,9 @@
     return 'up';
   }
 
-  window.needGrooms = () => {
-    const r = CONFIG.regras.noivosParaSair;
-    return r === 'todos' || r == null ? Match.maze.grooms.length : Math.min(r, Match.maze.grooms.length);
+  window.needGrooms = (team) => {
+    const r = CONFIG.regras.noivosParaSair, n = Match.mazes[team].grooms.length;
+    return r === 'todos' || r == null ? n : Math.min(r, n);
   };
 
   class World extends Phaser.Scene {
@@ -27,7 +27,7 @@
       this.input2 = Input.teams[team];
       this.state = Match.teams[team];
       this.ui = this.scene.get('ui' + team);
-      const mz = Match.maze;
+      const mz = Match.mazes[team];
       this.mz = mz;
 
       const cam = this.cameras.main;
@@ -57,6 +57,14 @@
         return { ...g, sprite: s, base, done: false, busy: false };
       });
 
+      // obstáculos (louça suja, toalha molhada...): só saem com o marido responsável junto
+      this.obstacles = (mz.obstacles || []).map((o) => {
+        const cfg = Match.obstaculos[o.idx];
+        const tex = this.textures.exists(cfg.imagem) ? cfg.imagem : 'exclamacao';
+        const s = this.add.image(o.x * TILE + 8, o.y * TILE + 8, tex).setDepth(4);
+        return { ...o, cfg, sprite: s, done: false };
+      });
+
       // noiva
       this.px = mz.start.x; this.py = mz.start.y;
       this.facing = 'down';
@@ -72,6 +80,14 @@
       cam.startFollow(this.player, true);
       cam.setBounds(-200, -200, mz.w * TILE + 400, mz.h * TILE + 400);
       this.lastBlockMsg = 0;
+
+      // MODO TESTE (index.html?testar=Nome): a esposa já começa do lado desse marido e, depois
+      // da aventura, é levada até o obstáculo dele. Serve para cada marido testar a sua jornada.
+      const teste = window.TESTAR;
+      if (teste) {
+        this.testGroom = this.grooms.find((g) => CONFIG.noivos[g.idx].nome.trim().toLowerCase() === teste);
+        if (this.testGroom) this.teleportNear(this.testGroom.x, this.testGroom.y);
+      }
 
       this.events.on('shutdown', () => { this.tweens.killAll(); });
       // modo festa: todo mundo para e dança na batida
@@ -135,8 +151,9 @@
     }
     wizardAt(x, y) { return this.wizards.find((m) => m.x === x && m.y === y); }
     groomAt(x, y) { return this.grooms.find((g) => !g.done && g.x === x && g.y === y); }
+    obstacleAt(x, y) { return this.obstacles.find((o) => !o.done && o.x === x && o.y === y); }
 
-    exitOpen() { return this.state.captured.length >= needGrooms(); }
+    exitOpen() { return this.state.saidaLivre || this.state.captured.length >= needGrooms(this.team); }
 
     refreshExit() {
       const e = this.mz.exit;
@@ -150,7 +167,7 @@
     passable(x, y) {
       const t = this.tileAt(x, y);
       if (t === T.WALL || t === T.ROCK || t === T.EXIT) return false;
-      return !this.wizardAt(x, y) && !this.groomAt(x, y);
+      return !this.wizardAt(x, y) && !this.groomAt(x, y) && !this.obstacleAt(x, y);
     }
 
     front() {
@@ -160,7 +177,7 @@
 
     // próximo objetivo (para a bússola): noivo que falta, senão a saída
     objective() {
-      const g = this.grooms.find((gg) => !gg.done);
+      const g = !this.state.saidaLivre && this.grooms.find((gg) => !gg.done);
       if (g) return { x: g.x, y: g.y };
       return this.mz.exit;
     }
@@ -170,6 +187,8 @@
       this.dark.setPosition(this.player.x, this.player.y);
       if (window.Disco && Disco.on) return; // festa: ninguém anda
       if (!ui || ui.mode !== 'explore' || time < Match.startAt || Match.winner != null) return;
+      this.heartbeat(time);
+      if (this.testGroom && !this.testStarted) { this.testStarted = true; this.challenge(this.testGroom); return; }
       if (this.moving) return;
       const inp = this.input2;
 
@@ -182,7 +201,8 @@
       if (!this.passable(f.x, f.y)) {
         this.faceSprite(this.player, dir, this.team * 10);
         const t = this.tileAt(f.x, f.y);
-        if ((t === T.EXIT || t === T.ROCK || this.groomAt(f.x, f.y)) && time - this.lastBlockMsg > 1500) { this.lastBlockMsg = time; this.interact(); }
+        if (t === T.WALL && time - (this.lastWallBuzz || 0) > 450) { this.lastWallBuzz = time; Input.buzz(this.team, 'parede'); }
+        if ((t === T.EXIT || t === T.ROCK || this.groomAt(f.x, f.y) || this.obstacleAt(f.x, f.y)) && time - this.lastBlockMsg > 1500) { this.lastBlockMsg = time; this.interact(); }
         return;
       }
       this.trail.unshift({ x: this.px, y: this.py });
@@ -208,7 +228,55 @@
       });
     }
 
+    // leva a esposa (e quem a segue) para uma casa livre ao lado de (tx, ty), olhando para lá
+    teleportNear(tx, ty) {
+      const spot = Object.values(V).map(([dx, dy]) => ({ x: tx + dx, y: ty + dy })).find((p) => this.passable(p.x, p.y));
+      if (!spot) return false;
+      this.px = spot.x; this.py = spot.y;
+      this.player.setPosition(spot.x * TILE + 8, spot.y * TILE + 6);
+      this.facing = dirFromTo(spot, { x: tx, y: ty });
+      this.faceSprite(this.player, this.facing, this.team * 10);
+      this.trail = [];
+      for (const g of this.followers) { g.fx = spot.x; g.fy = spot.y; g.sprite.setPosition(spot.x * TILE + 8, spot.y * TILE + 6); }
+      this.radarDist = this.groomDistance();
+      return true;
+    }
+
+    // RADAR DO CORAÇÃO: com um marido a até CONFIG.controle.radar casas (andando), o controle
+    // pulsa como um coração, mais forte e mais rápido quanto mais perto ele estiver.
+    groomDistance() {
+      const max = (CONFIG.controle && CONFIG.controle.radar) || 0;
+      if (!max) return null;
+      const targets = new Set(this.grooms.filter((g) => !g.done && !g.busy).map((g) => g.x + ',' + g.y));
+      if (!targets.size) return null;
+      const seen = new Set([this.px + ',' + this.py]);
+      let frontier = [[this.px, this.py]];
+      for (let d = 1; d <= max && frontier.length; d++) {
+        const next = [];
+        for (const [x, y] of frontier) for (const [dx, dy] of Object.values(V)) {
+          const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          if (targets.has(k)) return d;
+          const t = this.tileAt(nx, ny);
+          if (t !== T.WALL && t !== T.ROCK && t !== T.EXIT) next.push([nx, ny]);
+        }
+        frontier = next;
+      }
+      return null;
+    }
+
+    heartbeat(time) {
+      if (this.radarDist === undefined) this.radarDist = this.groomDistance();
+      const d = this.radarDist, max = (CONFIG.controle && CONFIG.controle.radar) || 0;
+      if (d == null || !max || time < (this.nextBeat || 0)) return;
+      const k = 1 - (d - 1) / max; // 1 = colado, ~0 = no limite do radar
+      Input.pattern(this.team, [[60, 0.25 + 0.6 * k, 110], [60, 0.15 + 0.45 * k]]);
+      this.nextBeat = time + 450 + (1 - k) * 1300;
+    }
+
     arrived() {
+      this.radarDist = this.groomDistance();
       const t = this.tileAt(this.px, this.py);
       if (t === T.FLOWERS) sfx(this, 'sfx_passo', 0.2);
       if (t === T.EXIT_OPEN) { this.ui.win(); return; }
@@ -263,6 +331,10 @@
       this.ui.state.withGroom = false;
       Music.refresh(this);
       if (ok) this.join(g);
+      if (ok && g === this.testGroom) {
+        const ob = this.obstacles.find((o) => o.groomIdx === g.idx && !o.done);
+        if (ob) this.teleportNear(ob.x, ob.y);
+      }
     }
 
     join(g) {
@@ -271,6 +343,7 @@
       this.followers.push(g);
       g.sprite.setDepth(4.5 - this.followers.length * 0.01);
       this.refreshExit();
+      this.radarDist = this.groomDistance();
     }
 
     async interact() {
@@ -284,14 +357,37 @@
       }
       const g = this.groomAt(f.x, f.y);
       if (g && !g.busy) { this.challenge(g); return; }
+      const ob = this.obstacleAt(f.x, f.y);
+      if (ob) { await this.obstacle(ob); return; }
       const t = this.tileAt(f.x, f.y);
       if (t === T.ROCK) {
         if (this.state.pickaxe) await this.breakRock(f.x, f.y);
         else await this.ui.say(['Uma pedra enorme bloqueia o caminho.', 'Com uma PICARETA dava pra quebrar...']);
       } else if (t === T.EXIT) {
-        const need = needGrooms();
+        const need = needGrooms(this.team);
         await this.ui.say([`A SAÍDA está trancada!`, `Ela só abre quando ${need} maridos estiverem com vocês. Agora são ${this.state.captured.length}.`]);
       }
+    }
+
+    // obstáculo: com o marido responsável seguindo a esposa, ele resolve e o caminho abre
+    async obstacle(ob) {
+      const cfg = ob.cfg, groom = CONFIG.noivos[ob.groomIdx];
+      const texto = (s) => (typeof s === 'string' ? s : s.narrador || '');
+      if (!this.state.captured.includes(ob.groomIdx)) {
+        Input.buzz(this.team, 'bloqueado');
+        await this.ui.say((cfg.bloqueado || []).map(texto).concat(`Só o ${groom.nome} resolve isso. Encontrem ele e tragam até aqui!`));
+        return;
+      }
+      await this.ui.say((cfg.resolve || []).map((s) => (typeof s === 'string' ? `${groom.nome}: ${s}` : texto(s))));
+      this.clearObstacle(ob);
+    }
+
+    clearObstacle(ob) {
+      if (ob.done) return;
+      ob.done = true;
+      sfx(this, 'sfx_magia', 0.6);
+      Input.buzz(this.team, 'resolvido');
+      this.tweens.add({ targets: ob.sprite, alpha: 0, scale: 0.2, angle: 90, duration: 500, onComplete: () => ob.sprite.destroy() });
     }
 
     async breakRock(x, y) {
