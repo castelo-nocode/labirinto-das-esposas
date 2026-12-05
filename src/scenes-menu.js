@@ -1,0 +1,366 @@
+// Carregamento, tela de título, tela final e música.
+(function () {
+  const { W, H, txt } = G;
+  const A = (n) => window.ASSET(n);
+
+  // ---------------------------------------------------------------- estado da partida
+  window.Match = null;
+  function newMatch() {
+    const R = CONFIG.regras;
+    const seed = R.semente || Math.floor(Math.random() * 1e9);
+    const maze = Maze.generate(R.tamanhoLabirinto, seed, CONFIG.magos, CONFIG.noivos);
+    window.Match = {
+      seed, maze,
+      startAt: 0,
+      winner: null,
+      teams: [0, 1].map(() => ({ captured: [], prizes: [], torches: 0, pickaxe: false, compass: false, wizardsDone: new Set(), usedQuestions: new Set(), finishedAt: null, inBattle: false, withGroom: false })),
+    };
+  }
+
+  // ---------------------------------------------------------------- música
+  // Uma música só para os dois times:
+  //  - alguém encontrou um noivo (ou está lutando) -> música de batalha para os dois;
+  //  - se o outro time encontra um noivo enquanto a batalha toca -> vinheta curta e a batalha continua;
+  //  - ninguém mais com noivo -> volta a música do labirinto.
+  window.Music = {
+    current: null, key: null, jingle: null,
+    want() {
+      return Match && Match.teams.some((t) => t.inBattle || t.withGroom) ? 'musica_batalha' : 'musica_labirinto';
+    },
+    stopJingle() {
+      if (this.jingle) { this.jingle.stop(); this.jingle.destroy(); this.jingle = null; }
+    },
+    play(scene, key) {
+      this.stopJingle();
+      if (this.key === key) { if (this.current && this.current.isPaused) this.current.resume(); return; }
+      if (this.current) { this.current.stop(); this.current.destroy(); this.current = null; }
+      this.key = key;
+      if (!scene.cache.audio.exists(key)) return;
+      this.current = scene.sound.add(key, { loop: true, volume: 0.5 });
+      this.current.play();
+    },
+    // silêncio total (quando toca uma música escolhida pelo usuário)
+    silence() {
+      this.stopJingle();
+      if (this.current) { this.current.stop(); this.current.destroy(); this.current = null; }
+      this.key = null;
+    },
+    refresh(scene) {
+      if (!Match || this.jingle || (window.Disco && Disco.on)) return; // durante a vinheta, quem decide é o fim dela
+      this.play(scene, this.want());
+    },
+    // um time acabou de encontrar um noivo
+    encounter(scene) {
+      if (window.Disco && Disco.on) return;
+      const battleOn = this.key === 'musica_batalha' && this.current && this.current.isPlaying;
+      if (!battleOn || this.jingle || !scene.cache.audio.exists('jingle_encontro')) { this.refresh(scene); return; }
+      this.current.pause();
+      const j = scene.sound.add('jingle_encontro', { volume: 0.7 });
+      this.jingle = j;
+      j.once('complete', () => {
+        if (this.jingle !== j) return;
+        j.destroy();
+        this.jingle = null;
+        const k = this.want();
+        if (k === this.key && this.current) this.current.resume();
+        else this.play(scene, k);
+      });
+      j.play();
+    },
+  };
+  window.sfx = (scene, key, vol) => { if (scene.cache.audio.exists(key)) scene.sound.play(key, { volume: vol || 0.6 }); };
+
+  // ---------------------------------------------------------------- boot
+  class Boot extends Phaser.Scene {
+    constructor() { super('boot'); }
+    preload() {
+      const t = txt(this, W / 2, H / 2, 'Carregando...', 32, '#ffffff').setOrigin(0.5);
+      this.load.on('progress', (p) => t.setText('Carregando... ' + Math.round(p * 100) + '%'));
+      this.load.spritesheet('noivas', A('noivas.png'), { frameWidth: 16, frameHeight: 16 });
+      this.load.spritesheet('personagens', A('personagens.png'), { frameWidth: 16, frameHeight: 16 });
+      this.load.spritesheet('noivos_mundo', A('noivos_mundo.png'), { frameWidth: 16, frameHeight: 16 });
+      this.load.spritesheet('noivo_eu_mundo', A('noivo_eu_mundo.png'), { frameWidth: 16, frameHeight: 16 });
+      this.load.spritesheet('noivo_ogro_mundo', A('noivo_ogro_mundo.png'), { frameWidth: 16, frameHeight: 16 });
+      this.load.spritesheet('tiles', A('tiles.png'), { frameWidth: 16, frameHeight: 16 });
+      this.load.image('tileset', A('tiles.png'));
+      for (const n of ['noivo_eu', 'noivo_ogro', 'bussola', 'seta', 'exclamacao', 'alianca', 'tocha', 'picareta', 'coracao', 'noiva_costas_0', 'noiva_costas_1', 'noivo_0', 'noivo_1', 'noivo_2', 'noivo_3']) this.load.image(n, A(n + '.png'));
+      for (const n of ['musica_titulo', 'musica_labirinto', 'musica_batalha', 'jingle_encontro', 'musica_festa', 'sfx_golpe', 'sfx_passo', 'sfx_magia', 'sfx_fuga']) this.load.audio(n, A(n + '.mp3'));
+      CONFIG.noivos.forEach((n, i) => { if (n.foto) this.load.image('foto_' + i, window.PHOTO ? window.PHOTO(n.foto) : n.foto); });
+      this.load.on('loaderror', (f) => console.warn('Não carregou:', f.key, f.url && String(f.url).slice(0, 80)));
+    }
+    create() {
+      // animações das noivas (time 0 = linha 0, time 1 = linha 1)
+      for (const t of [0, 1]) {
+        const b = t * 10;
+        this.anims.create({ key: `b${t}_down`, frames: this.anims.generateFrameNumbers('noivas', { frames: [b + 4, b, b + 5, b] }), frameRate: 8, repeat: -1 });
+        this.anims.create({ key: `b${t}_up`, frames: this.anims.generateFrameNumbers('noivas', { frames: [b + 6, b + 1, b + 7, b + 1] }), frameRate: 8, repeat: -1 });
+        this.anims.create({ key: `b${t}_side`, frames: this.anims.generateFrameNumbers('noivas', { frames: [b + 8, b + 2, b + 9, b + 2] }), frameRate: 8, repeat: -1 });
+      }
+      this.anims.create({ key: 'mago_idle', frames: this.anims.generateFrameNumbers('personagens', { frames: [144, 140, 145, 140] }), frameRate: 3, repeat: -1 });
+      // fotos dos noivos viram "pixel art" (48x48)
+      CONFIG.noivos.forEach((n, i) => {
+        const key = 'foto_' + i;
+        if (!n.foto || !this.textures.exists(key)) return;
+        const img = this.textures.get(key).getSourceImage();
+        const s = Math.min(img.width, img.height);
+        const c = document.createElement('canvas');
+        c.width = c.height = 48;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2 * 0.6, s, s, 0, 0, 48, 48);
+        this.textures.addCanvas('noivoimg_' + i, c);
+      });
+      // escuridão: quadrado preto com um buraco redondo no meio (raio base 32px)
+      const D = 512, R0 = 32;
+      const c = document.createElement('canvas');
+      c.width = c.height = D;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, D, D);
+      ctx.globalCompositeOperation = 'destination-out';
+      const grad = ctx.createRadialGradient(D / 2, D / 2, R0 * 0.55, D / 2, D / 2, R0);
+      grad.addColorStop(0, 'rgba(0,0,0,1)');
+      grad.addColorStop(0.6, 'rgba(0,0,0,0.75)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(D / 2, D / 2, R0, 0, Math.PI * 2); ctx.fill();
+      this.textures.addCanvas('escuro', c);
+      this.scene.start('title');
+    }
+  }
+
+  // ---------------------------------------------------------------- título
+  class Title extends Phaser.Scene {
+    constructor() { super('title'); }
+    create() {
+      this.cameras.main.setBackgroundColor('#1a1426');
+      const g = this.add.graphics();
+      for (let i = 0; i < 70; i++) {
+        g.fillStyle(Phaser.Display.Color.GetColor(255, 200 + Math.random() * 55, 230), Math.random() * 0.6 + 0.2);
+        g.fillRect(Math.random() * W, Math.random() * H, 2, 2);
+      }
+      for (let i = 0; i < 12; i++) {
+        const h = this.add.image(Math.random() * W, H + 20 + Math.random() * 300, 'coracao').setScale(2).setAlpha(0.5);
+        this.tweens.add({ targets: h, y: -40, duration: 7000 + Math.random() * 6000, repeat: -1, delay: Math.random() * 5000 });
+      }
+      if (G.SOLO) { this.createSolo(); return; }
+      txt(this, W / 2, 110, CONFIG.titulo.toUpperCase(), 30, '#ffd6e6', { pixel: true, stroke: '#702040', strokeThickness: 8, align: 'center', wordWrap: { width: 900 } }).setOrigin(0.5);
+      txt(this, W / 2, 170, 'Capture os noivos, ache a saída!', 30, '#ffffff').setOrigin(0.5);
+
+      this.brides = CONFIG.times.map((t, i) => {
+        const x = i === 0 ? W * 0.27 : W * 0.73;
+        const spr = this.add.sprite(x, 290, 'noivas', i * 10).setScale(6).play(`b${i}_down`);
+        txt(this, x, 370, t.nome, 16, t.cor, { pixel: true, stroke: '#000', strokeThickness: 4 }).setOrigin(0.5);
+        this['padTxt' + i] = txt(this, x, 405, '', 26, '#d0c8e8', { align: 'center' }).setOrigin(0.5, 0);
+        return spr;
+      });
+      this.add.image(W / 2, 290, 'alianca').setScale(5);
+      this.startTxt = txt(this, W / 2, 470, '', 32, '#fff27a').setOrigin(0.5);
+      this.tweens.add({ targets: this.startTxt, alpha: 0.2, duration: 600, yoyo: true, repeat: -1 });
+      this.testBtn = txt(this, W - 16, 16, 'Testar controles', 22, '#1a1426', { backgroundColor: '#ffd6e6', padding: { x: 10, y: 5 } }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
+      txt(this, W / 2, 515, 'Y: trocar os lados   •   − ou T: testar controles   •   Enter: começar já   •   No jogo, L1/R1 ou P: FESTA!', 22, '#8a80a8').setOrigin(0.5);
+      this.songButtons(16, 16, 0);
+
+      this.ready = [false, false];
+      this.input.on('pointerdown', (ptr, objs) => {
+        if (objs.includes(this.testBtn)) this.scene.start('controles');
+        else if (!objs.some((o) => o.songKey)) this.go();
+      });
+      this.since = this.time.now + 400;
+      Music.play(this, 'musica_titulo');
+    }
+    // botões para escolher o arquivo da música da festa e dos créditos (fica salvo neste navegador)
+    songButtons(x, y, _, small) {
+      const items = [['festa', '🪩 Festa', 'batida padrão'], ['creditos', '🎬 Créditos', 'música do título']];
+      let yy = y;
+      for (const [k, name, def] of items) {
+        const b = txt(this, x, yy, '', small ? 18 : 20, '#1a1426', { backgroundColor: '#c9b8ff', padding: { x: 8, y: 4 } }).setInteractive({ useHandCursor: true });
+        b.songKey = k;
+        const paint = () => b.setText(`${name}: ${Songs.label(k, def)}`);
+        paint();
+        b.on('pointerdown', () => Songs.pick(k, paint));
+        this.time.delayedCall(600, paint); // a música salva carrega logo depois de abrir
+        yy += small ? 30 : 34;
+      }
+    }
+
+    updateTeams(time) {
+      if (time < this.since) return;
+      if (Input.anyJustDown('select') || Input.keyTapped('KeyT')) { this.scene.start('controles'); return; }
+      if (Input.anyJustDown('y') || Input.keyTapped('Tab')) { Input.swap(); this.ready = [false, false]; }
+      if (Input.keyTapped('Enter') || Input.anyJustDown('start')) { this.go(); return; }
+      const pads = [0, 1].map((i) => Input.padFor(i));
+      for (const i of [0, 1]) {
+        if (Input.teams[i].justDown('a') && !this.ready[i]) {
+          this.ready[i] = true;
+          Input.rumble(i, 250, 0.7);
+          this.tweens.add({ targets: this.brides[i], y: 270, duration: 120, yoyo: true });
+        }
+        const t = this['padTxt' + i];
+        if (this.ready[i]) t.setText('✔ Pronto!').setColor('#9ee6a0');
+        else if (pads[i]) t.setText('Controle conectado\naperte A quando estiver pronto').setColor('#d0c8e8');
+        else t.setText(i === 0 ? 'Sem controle\n(teclado: W A S D + F)' : 'Sem controle\n(teclado: setas + K)').setColor('#8a80a8');
+      }
+      const need = [0, 1].filter((i) => pads[i]);
+      const allReady = need.length ? need.every((i) => this.ready[i]) : this.ready.some(Boolean);
+      this.startTxt.setText(need.length > 1 ? 'Cada time aperta A no seu controle' : 'Aperte A para começar');
+      if (allReady && !this.goTimer) this.goTimer = this.time.delayedCall(700, () => this.go());
+    }
+    createSolo() {
+      txt(this, W / 2, 92, CONFIG.titulo.toUpperCase(), 24, '#ffd6e6', { pixel: true, stroke: '#702040', strokeThickness: 7, align: 'center', wordWrap: { width: W - 40 }, lineSpacing: 10 }).setOrigin(0.5);
+      txt(this, W / 2, 168, 'Encontre os noivos e chegue ao altar!', 28, '#ffffff', { align: 'center', wordWrap: { width: W - 40 } }).setOrigin(0.5);
+      this.add.sprite(W / 2 - 50, 262, 'noivas', 0).setScale(6).play('b0_down');
+      this.add.image(W / 2 + 60, 270, 'alianca').setScale(4.5);
+      const help = [['Direcional', 'anda'], ['A', 'fala e confirma'], ['B', 'volta']];
+      help.forEach(([k, v], i) => {
+        txt(this, W / 2 - 20, 352 + i * 36, k, 12, '#ffd6e6', { pixel: true }).setOrigin(1, 0);
+        txt(this, W / 2, 342 + i * 36, v, 28, '#d0c8e8');
+      });
+      this.startTxt = txt(this, W / 2, 490, 'Toque em A para começar', 32, '#fff27a').setOrigin(0.5);
+      this.tweens.add({ targets: this.startTxt, alpha: 0.2, duration: 600, yoyo: true, repeat: -1 });
+      this.songButtons(12, 12, 0, true);
+      this.input.on('pointerdown', (ptr, objs) => { if (!objs.some((o) => o.songKey)) this.go(); });
+      this.ready = this.time.now + 400;
+      Music.play(this, 'musica_titulo');
+    }
+    update(time) {
+      if (G.SOLO) { if (time > this.ready && (Input.anyJustDown('a') || Input.anyJustDown('start'))) this.go(); return; }
+      this.updateTeams(time);
+    }
+    go() {
+      if (this.going) return;
+      this.going = true;
+      this.goTimer = null;
+      newMatch();
+      Match.startAt = this.time.now + 3500;
+      Music.play(this, 'musica_labirinto');
+      for (const t of G.SOLO ? [0] : [0, 1]) {
+        this.scene.launch('world' + t, { team: t });
+        this.scene.launch('ui' + t, { team: t });
+      }
+      this.scene.stop();
+    }
+  }
+
+  // ---------------------------------------------------------------- fim
+  class End extends Phaser.Scene {
+    constructor() { super('end'); }
+    create() {
+      const win = Match.winner;
+      const team = CONFIG.times[win];
+      this.add.rectangle(W / 2, H / 2, W, H, 0x100818, 0.96);
+      for (let i = 0; i < 40; i++) {
+        const h = this.add.image(Math.random() * W, -20 - Math.random() * 400, 'coracao').setScale(2 + Math.random() * 2);
+        this.tweens.add({ targets: h, y: H + 40, angle: 360, duration: 3000 + Math.random() * 3000, repeat: -1 });
+      }
+      if (G.SOLO) { this.createSolo(); return; }
+      txt(this, W / 2, 80, team.nome.toUpperCase() + ' VENCEU!', 34, team.cor, { pixel: true, stroke: '#000', strokeThickness: 8 }).setOrigin(0.5);
+      this.add.sprite(W / 2, 175, 'noivas', win * 10).setScale(6).play(`b${win}_down`);
+      [0, 1].forEach((t) => {
+        const st = Match.teams[t];
+        const x = t === 0 ? W * 0.25 : W * 0.75;
+        txt(this, x, 270, CONFIG.times[t].nome, 16, CONFIG.times[t].cor, { pixel: true }).setOrigin(0.5);
+        const time = st.finishedAt ? G.fmtTime(st.finishedAt - Match.startAt) : 'ainda no labirinto';
+        const names = st.captured.map((i) => CONFIG.noivos[i].nome).join(', ') || 'nenhum';
+        const prizes = st.prizes.length ? '\nPrêmios: ' + st.prizes.join(' / ') : '';
+        txt(this, x, 300, 'Tempo: ' + time + '\nNoivos conquistados: ' + st.captured.length + '\n' + names + prizes, 28, '#ffffff', { align: 'center', wordWrap: { width: 420 } }).setOrigin(0.5, 0);
+      });
+      const t = txt(this, W / 2, 500, 'Aperte A para ver os créditos', 30, '#fff27a').setOrigin(0.5);
+      this.tweens.add({ targets: t, alpha: 0.2, duration: 600, yoyo: true, repeat: -1 });
+      this.ready = this.time.now + 2500;
+      this.rolling = false; this.done = false;
+      Music.play(this, 'musica_titulo');
+      this.time.delayedCall(8000, () => this.rollCredits());
+    }
+    createSolo() {
+      const st = Match.teams[0];
+      txt(this, W / 2, 70, 'VOCÊ CHEGOU\nAO ALTAR!', 26, '#ff8fb8', { pixel: true, stroke: '#000', strokeThickness: 8, align: 'center', lineSpacing: 12 }).setOrigin(0.5);
+      this.add.sprite(W / 2, 175, 'noivas', 0).setScale(6).play('b0_down');
+      const names = st.captured.map((i) => CONFIG.noivos[i].nome).join(', ') || 'nenhum';
+      const prizes = st.prizes.length ? '\nPrêmios: ' + st.prizes.join(' / ') : '';
+      txt(this, W / 2, 250, 'Tempo: ' + G.fmtTime(st.finishedAt - Match.startAt) + '\nNoivos conquistados: ' + st.captured.length + '\n' + names + prizes, 30, '#ffffff', { align: 'center', wordWrap: { width: W - 40 } }).setOrigin(0.5, 0);
+      const t = txt(this, W / 2, 495, 'Toque em A para ver os créditos', 30, '#fff27a').setOrigin(0.5);
+      this.tweens.add({ targets: t, alpha: 0.2, duration: 600, yoyo: true, repeat: -1 });
+      this.ready = this.time.now + 2500;
+      this.rolling = false; this.done = false;
+      Music.play(this, 'musica_titulo');
+      this.time.delayedCall(8000, () => this.rollCredits());
+    }
+    // CRÉDITOS: depois do placar, rolam os créditos com a música escolhida
+    rollCredits() {
+      if (this.rolling) return;
+      this.rolling = true;
+      Music.silence();
+      if (!Songs.play('creditos', this, true)) Music.play(this, 'musica_titulo');
+      const cx = W / 2, wrap = { width: W - 60 };
+      const cover = this.add.rectangle(cx, H / 2, W, H, 0x05020a, 1).setDepth(19).setAlpha(0);
+      this.tweens.add({ targets: cover, alpha: 1, duration: 800 });
+      const layer = this.add.container(0, 0).setDepth(20);
+      let y = H + 30;
+      const put = (o, gap) => { o.setY(y); layer.add(o); y += gap; return o; };
+      const label = (s) => put(txt(this, cx, 0, s, 24, '#a8a0c8', { align: 'center' }).setOrigin(0.5, 0), 34);
+      const big = (s, color, size, gap) => put(txt(this, cx, 0, s, size || 18, color || '#ffffff', { pixel: true, align: 'center', wordWrap: wrap, lineSpacing: 8 }).setOrigin(0.5, 0), gap || 44);
+      const line = (s, gap) => put(txt(this, cx, 0, s, 30, '#ffffff', { align: 'center', wordWrap: wrap }).setOrigin(0.5, 0), gap || 40);
+      big(CONFIG.titulo.toUpperCase(), '#ffd6e6', G.SOLO ? 18 : 24, 110);
+      if (!G.SOLO && Match.winner != null) { label('VENCEDORAS'); big(CONFIG.times[Match.winner].nome, CONFIG.times[Match.winner].cor, 20, 90); }
+      label('ESTRELANDO');
+      (G.SOLO ? [0] : [0, 1]).forEach((t) => {
+        put(this.add.sprite(cx, 0, 'noivas', t * 10).setScale(4).setOrigin(0.5, 0).play(`b${t}_down`), 72);
+        big(G.SOLO ? (CONFIG.nomeDaNoiva || 'A noiva') : 'As noivas do ' + CONFIG.times[t].nome, CONFIG.times[t].cor, 14, 60);
+      });
+      y += 20;
+      label('E OS NOIVOS');
+      CONFIG.noivos.forEach((n, i) => {
+        const look = G.groomLook(this, i);
+        put(this.add.image(cx, 0, look.portrait).setScale(look.scale * 0.8).setOrigin(0.5, 0), 98);
+        big(n.nome, '#ffffff', 16, 30);
+        line('como ele mesmo', 64);
+      });
+      if (CONFIG.magos && CONFIG.magos.length) {
+        label('PARTICIPAÇÃO ESPECIAL');
+        CONFIG.magos.forEach((m) => line(m.nome, 38));
+        y += 30;
+      }
+      for (const l of (CONFIG.creditos && CONFIG.creditos.linhas) || []) {
+        if (Array.isArray(l)) { label(l[0]); line(l[1], 60); } else line(l, 50);
+      }
+      y += 30;
+      if (CONFIG.creditos && CONFIG.creditos.final) { big(CONFIG.creditos.final, '#ff8fb8', 16, 90); }
+      const fim = big('FIM', '#fff27a', 34, 0);
+      const dist = fim.y - (H / 2 - 30);
+      this.creditTween = this.tweens.add({
+        targets: layer, y: -dist, duration: (dist / 42) * 1000, delay: 600,
+        onComplete: () => this.creditsDone(),
+      });
+    }
+
+    creditsDone() {
+      if (this.done) return;
+      this.done = true;
+      if (this.creditTween) this.creditTween.complete();
+      const t = txt(this, W / 2, H - 50, G.SOLO ? 'Toque em A para jogar de novo' : 'Aperte A para jogar de novo', 30, '#fff27a').setOrigin(0.5).setDepth(30);
+      this.tweens.add({ targets: t, alpha: 0.2, duration: 600, yoyo: true, repeat: -1 });
+      this.ready = this.time.now + 1200;
+    }
+
+    update(time) {
+      if (time < this.ready) return;
+      const go = Input.anyJustDown('a') || Input.anyJustDown('start');
+      if (!go) return;
+      if (!this.rolling) this.rollCredits();
+      else if (!this.done) this.creditsDone();
+      else backToTitle(this);
+    }
+  }
+
+  function backToTitle(scene) {
+    if (window.Disco && Disco.on) Disco.stop(scene);
+    if (scene.scene.isActive('disco')) scene.scene.stop('disco');
+    if (window.Songs) Songs.stopAll();
+    for (const k of ['world0', 'world1', 'ui0', 'ui1']) if (scene.scene.isActive(k) || scene.scene.isPaused(k)) scene.scene.stop(k);
+    Music.key = null;
+    scene.scene.start('title');
+  }
+
+  window.Scenes = { Boot, Title, End, backToTitle };
+})();

@@ -1,0 +1,67 @@
+// Liga tudo: carrega as fontes e inicia o Phaser.
+(function () {
+  const fonts = [
+    new FontFace('Press Start 2P', `url(${ASSET('press-start-2p-latin-400-normal.woff2')})`),
+    new FontFace('VT323', `url(${ASSET('vt323-latin-400-normal.woff2')})`),
+  ];
+  if (G.SOLO) CONFIG.times[0] = { nome: CONFIG.nomeDaNoiva || 'Noiva', cor: '#ff6f9c' };
+  Promise.all(fonts.map((f) => f.load().then((ff) => document.fonts.add(ff)).catch((e) => console.warn('fonte', e))))
+    .then(() => {
+      const game = new Phaser.Game({
+        type: Phaser.AUTO,
+        parent: 'jogo',
+        width: G.W,
+        height: G.H,
+        backgroundColor: '#000000',
+        pixelArt: true,
+        scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+        input: { gamepad: false },
+        scene: G.SOLO ? [Scenes.Boot, Scenes.Title, WorldScenes[0], UIScenes[0], Scenes.End, ControlesScene, DiscoScene]
+          : [Scenes.Boot, Scenes.Title, ...WorldScenes, ...UIScenes, Scenes.End, ControlesScene, DiscoScene],
+      });
+      game.events.on('prestep', () => Input.update());
+      window.game = game;
+      Songs.loadSaved();
+      if (window.onGameReady) window.onGameReady(game);
+    });
+})();
+
+// ---------------------------------------------------------------- som
+// Os navegadores só liberam o som depois de um clique, toque ou tecla (botão de controle não conta).
+// Aqui: (1) qualquer clique/toque/tecla libera o som; (2) um aviso aparece enquanto o som estiver
+// bloqueado; (3) no iPhone, o som toca mesmo com a chave de silencioso ligada.
+(function () {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* navegador antigo */ }
+  let silent = null;
+  function unlock() {
+    const g = window.game;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* ok */ }
+    // iPhones mais antigos: tocar um <audio> mudo em loop faz o som ignorar a chave de silencioso
+    if (!silent && window.ASSET) {
+      silent = new Audio(ASSET('silencio.mp3'));
+      silent.loop = true;
+      silent.setAttribute('playsinline', '');
+      silent.play().catch(() => { silent = null; });
+    }
+    const c = g && g.sound && g.sound.context;
+    if (c && c.state !== 'running') c.resume().catch(() => {});
+    if (g && g.sound && g.sound.locked && g.sound.unlock) g.sound.unlock();
+  }
+  for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock, { capture: true });
+
+  const aviso = document.createElement('button');
+  aviso.type = 'button';
+  aviso.textContent = window.SOLO ? '🔇 Toque aqui para ligar o som' : '🔇 Som bloqueado pelo navegador: clique aqui ou aperte qualquer tecla';
+  aviso.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99;display:none;' +
+    'padding:10px 18px;border:0;border-radius:22px;background:#ffd6e6;color:#1a1426;font:700 16px/1.2 system-ui,sans-serif;' +
+    'box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer;max-width:90vw';
+  aviso.addEventListener('click', unlock);
+  document.addEventListener('DOMContentLoaded', () => document.body.appendChild(aviso));
+  if (document.body) document.body.appendChild(aviso);
+  setInterval(() => {
+    const g = window.game;
+    const c = g && g.sound && g.sound.context;
+    const off = !!(c && (c.state !== 'running' || g.sound.locked));
+    aviso.style.display = off ? 'block' : 'none';
+  }, 400);
+})();

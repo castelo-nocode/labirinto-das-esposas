@@ -1,0 +1,620 @@
+// Interface de um time: barra de status, diálogos, batalha com noivos e quiz dos magos.
+(function () {
+  const { HALF, GAP, H, txt, box, Bar, wait } = G;
+  const BOX_Y = 404, BOX_H = H - BOX_Y;
+
+  const MOVES = [
+    { nome: 'OLHAR FATAL', dano: [22, 30], acerto: 0.95 },
+    { nome: 'BEIJO ROUBADO', dano: [32, 42], acerto: 0.75 },
+    { nome: 'CHUVA DE BUQUÊ', dano: [14, 20], acerto: 1.0 },
+    { nome: 'DISCUTIR RELAÇÃO', dano: [45, 55], acerto: 0.55 },
+  ];
+  const ITEM_NAMES = { tocha: 'TOCHA', picareta: 'PICARETA', bussola: 'BÚSSOLA' };
+
+  class UI extends Phaser.Scene {
+    constructor(team) { super('ui' + team); this.team = team; }
+
+    create() {
+      const team = this.team;
+      this.cameras.main.setViewport(team * (HALF + GAP), 0, HALF, H);
+      this.inp = Input.teams[team];
+      this.state = Match.teams[team];
+      this.world = this.scene.get('world' + team);
+      this.mode = 'busy';
+      this.waiters = [];
+      this.menu = null;
+      this.teamCfg = CONFIG.times[team];
+
+      this.buildHud();
+      this.countdown();
+      this.events.on('shutdown', () => { this.waiters = []; this.menu = null; });
+    }
+
+    // ------------------------------------------------------------ HUD
+    buildHud() {
+      const g = this.add.graphics().setDepth(50);
+      g.fillStyle(0x000000, 0.6).fillRect(0, 0, HALF, 36);
+      g.fillStyle(G.hexToInt(this.teamCfg.cor), 1).fillRect(0, 36, HALF, 3);
+      this.hud = { g };
+      this.hud.name = txt(this, 10, 11, this.teamCfg.nome, 12, this.teamCfg.cor, { pixel: true }).setDepth(51);
+      this.hud.ring = this.add.image(HALF - 150, 18, 'alianca').setScale(1.5).setDepth(51);
+      this.hud.count = txt(this, HALF - 136, 4, '', 28, '#ffffff').setDepth(51);
+      this.hud.time = txt(this, HALF / 2 + 22, 4, '00:00', 28, '#ffffff').setOrigin(0.5, 0).setDepth(51);
+      this.hud.tools = this.add.container(HALF - 74, 18).setDepth(51);
+      this.hud.arrow = this.add.image(HALF - 30, 70, 'seta').setScale(2.5).setDepth(51).setVisible(false);
+      this.hud.arrowBg = this.add.circle(HALF - 30, 70, 24, 0x000000, 0.55).setDepth(50).setVisible(false);
+      this.refreshHud();
+    }
+
+    refreshHud() {
+      this.hud.count.setText(this.state.captured.length + '/' + needGrooms());
+      this.hud.tools.removeAll(true);
+      let x = 0;
+      for (let i = 0; i < this.state.torches; i++) { this.hud.tools.add(this.add.image(x, 0, 'tocha').setScale(1.5)); x += 22; }
+      if (this.state.pickaxe) { this.hud.tools.add(this.add.image(x, 0, 'picareta').setScale(1.5)); x += 22; }
+      if (this.state.compass) this.hud.tools.add(this.add.image(x, 0, 'bussola').setScale(1.5));
+      this.hud.tools.x = HALF - 20 - Math.max(0, this.hud.tools.length - 1) * 22;
+      this.hud.ring.x = Math.min(HALF - 150, this.hud.tools.x - 80);
+      this.hud.count.x = this.hud.ring.x + 14;
+    }
+
+    // ------------------------------------------------------------ a noiva fala (botão X)
+    brideSays() {
+      const list = (CONFIG.frasesDaNoiva || []).filter(Boolean);
+      if (!list.length) return;
+      if (!this.bag || !this.bag.length) { // sorteia sem repetir até passar por todas
+        this.bag = Phaser.Utils.Array.Shuffle(list.map((_, i) => i));
+        if (this.bag[0] === this.lastSaid && this.bag.length > 1) this.bag.push(this.bag.shift());
+      }
+      const i = this.bag.shift() % list.length;
+      this.lastSaid = i;
+      if (this.balloon) this.balloon.destroy();
+      const w = HALF - 36, x = 18, cx = HALF / 2;
+      const t = txt(this, cx, 0, list[i], 28, '#202030', { align: 'center', wordWrap: { width: w - 32 } }).setOrigin(0.5, 0);
+      const h = t.height + 24;
+      const bottom = H / 2 - 46; // logo acima da cabeça da noiva
+      const y = bottom - h;
+      t.y = y + 12;
+      const g = this.add.graphics();
+      g.fillStyle(0x202030, 1).fillRoundedRect(x - 3, y - 3, w + 6, h + 6, 16);
+      g.fillTriangle(cx - 14, bottom, cx + 14, bottom, cx, bottom + 22);
+      g.fillStyle(0xffffff, 1).fillRoundedRect(x, y, w, h, 13);
+      g.fillTriangle(cx - 10, bottom - 3, cx + 10, bottom - 3, cx, bottom + 16);
+      g.lineStyle(3, G.hexToInt(this.teamCfg.cor), 1).strokeRoundedRect(x + 5, y + 5, w - 10, h - 10, 9);
+      const c = this.add.container(0, 0, [g, t]).setDepth(70).setAlpha(0);
+      this.balloon = c;
+      this.tweens.add({ targets: c, alpha: 1, y: { from: 10, to: 0 }, duration: 160, ease: 'Back.Out' });
+      sfx(this, 'sfx_magia', 0.35);
+      Input.rumble(this.team, 120, 0.5);
+      this.tweens.add({ targets: c, alpha: 0, delay: Math.max(3500, list[i].length * 75), duration: 400,
+        onComplete: () => { c.destroy(); if (this.balloon === c) this.balloon = null; } });
+    }
+
+    countdown() {
+      const big = txt(this, HALF / 2, H / 2 - 40, '', 64, '#ffffff', { pixel: true, stroke: '#000', strokeThickness: 10 }).setOrigin(0.5).setDepth(80);
+      const tick = () => {
+        const left = Match.startAt - this.time.now;
+        if (left > 0) { big.setText(String(Math.ceil(left / 1000))); this.time.delayedCall(100, tick); return; }
+        big.setText('JÁ!');
+        this.mode = 'explore';
+        this.tweens.add({ targets: big, alpha: 0, scale: 2, duration: 700, onComplete: () => big.destroy() });
+      };
+      tick();
+    }
+
+    update(time) {
+      if (this.time.now >= Match.startAt && Match.winner == null && !this.state.finishedAt) {
+        this.hud.time.setText(G.fmtTime(this.time.now - Match.startAt));
+      }
+      if (Input.hasKey('Escape')) { Scenes.backToTitle(this); return; }
+      if (this.inp.justDown('falar') && this.time.now >= Match.startAt) this.brideSays();
+      // modo festa: qualquer jogador (L1/R1, P ou 🪩); só uma das telas cuida disso
+      if (this.team === 0 && Input.anyJustDown('festa') && this.time.now >= Match.startAt && Match.winner == null) Disco.toggle(this);
+      const showArrow = this.state.compass && this.mode === 'explore' && this.world && this.world.player;
+      this.hud.arrow.setVisible(!!showArrow); this.hud.arrowBg.setVisible(!!showArrow);
+      if (showArrow) {
+        const o = this.world.objective(), w = this.world;
+        this.hud.arrow.rotation = Math.atan2(o.y - w.py, o.x - w.px);
+      }
+      if (this.menu) this.updateMenu(time);
+      else if (this.waiters.length && (this.inp.justDown('a') || this.inp.justDown('b'))) {
+        const w = this.waiters; this.waiters = [];
+        w.forEach((r) => r());
+      }
+    }
+
+    pressA() { return new Promise((r) => this.waiters.push(r)); }
+
+    // ------------------------------------------------------------ caixa de texto
+    textBox() {
+      if (this.tb) return this.tb;
+      const c = this.add.container(0, 0).setDepth(40);
+      c.add(box(this, 0, BOX_Y, HALF, BOX_H));
+      const t = txt(this, 24, BOX_Y + 18, '', 30, '#202030', { wordWrap: { width: HALF - 48 }, lineSpacing: -4 });
+      const arrow = txt(this, HALF - 36, H - 40, '▼', 22, '#c03050');
+      this.tweens.add({ targets: arrow, y: arrow.y + 4, duration: 300, yoyo: true, repeat: -1 });
+      c.add([t, arrow]);
+      this.tb = { c, t, arrow };
+      return this.tb;
+    }
+    closeTextBox() { if (this.tb) { this.tb.c.destroy(); this.tb = null; } }
+
+    async type(line, autoMs) {
+      const tb = this.textBox();
+      tb.arrow.setVisible(false);
+      tb.t.setText('');
+      for (let i = 1; i <= line.length; i++) {
+        tb.t.setText(line.slice(0, i));
+        if (this.inp.isDown('a') && i > 3) { tb.t.setText(line); break; }
+        await wait(this, 18);
+      }
+      if (autoMs === -1) return;
+      if (autoMs) { await wait(this, autoMs); return; }
+      tb.arrow.setVisible(true);
+      await this.pressA();
+    }
+
+    async say(lines, keepMode) {
+      const prev = this.mode;
+      this.mode = 'dialog';
+      for (const l of lines) await this.type(l);
+      this.closeTextBox();
+      if (!keepMode) this.mode = prev === 'dialog' ? 'explore' : prev;
+    }
+
+    // ------------------------------------------------------------ menus
+    // items: [{text: GameObject}], cols: colunas; devolve índice escolhido ou -1 (voltar)
+    choose(items, cols, cancelable) {
+      return new Promise((resolve) => {
+        const cursor = txt(this, 0, 0, '▶', 26, '#c03050').setDepth(60);
+        this.menu = { items, cols, idx: 0, cursor, resolve, cancelable };
+        this.placeCursor();
+      });
+    }
+    placeCursor() {
+      const m = this.menu, it = m.items[m.idx].text;
+      m.cursor.setPosition(it.x - 24, it.y + it.height / 2 - 14);
+    }
+    updateMenu(time) {
+      const m = this.menu, n = m.items.length, inp = this.inp;
+      let i = m.idx;
+      if (inp.menu('down', time)) i += m.cols;
+      else if (inp.menu('up', time)) i -= m.cols;
+      else if (inp.menu('right', time) && m.cols > 1) i += 1;
+      else if (inp.menu('left', time) && m.cols > 1) i -= 1;
+      if (i !== m.idx && i >= 0 && i < n) { m.idx = i; this.placeCursor(); }
+      if (inp.justDown('a')) { this.finishMenu(m.idx); return; }
+      if (m.cancelable && inp.justDown('b')) this.finishMenu(-1);
+    }
+    finishMenu(v) {
+      const m = this.menu;
+      this.menu = null;
+      m.cursor.destroy();
+      m.resolve(v);
+    }
+
+    // ------------------------------------------------------------ vitória
+    win() {
+      if (Match.winner != null) return;
+      this.state.finishedAt = this.time.now;
+      Match.winner = this.team;
+      this.mode = 'busy';
+      Input.rumble(this.team, 700, 1);
+      sfx(this, 'sfx_magia', 0.8);
+      this.scene.launch('end');
+      this.scene.bringToTop('end');
+    }
+
+    // ------------------------------------------------------------ BATALHA
+    async startBattle(groomIdx, inAdventure) {
+      if (this.mode !== 'explore' && !inAdventure) return;
+      const prevMode = this.mode;
+      this.mode = 'battle';
+      this.state.inBattle = true;
+      Music.refresh(this);
+      const groom = CONFIG.noivos[groomIdx];
+      const brideName = 'NOIVA';
+
+      // transição: piscadas + listras
+      const flash = this.add.rectangle(HALF / 2, H / 2, HALF, H, 0x000000).setDepth(70).setAlpha(0);
+      for (let i = 0; i < 3; i++) { flash.setAlpha(0.8); await wait(this, 90); flash.setAlpha(0); await wait(this, 90); }
+      const bars = [];
+      for (let i = 0; i < 10; i++) {
+        const b = this.add.rectangle(i % 2 ? HALF : 0, i * 54 + 27, 0, 54, 0x101018).setOrigin(i % 2 ? 1 : 0, 0.5).setDepth(70);
+        bars.push(b);
+        this.tweens.add({ targets: b, width: HALF, duration: 350, delay: i * 25 });
+      }
+      await wait(this, 650);
+
+      const c = this.add.container(0, 0).setDepth(30);
+      this.battle = c;
+      const bg = this.add.graphics();
+      bg.fillStyle(0xfff4f0, 1).fillRect(0, 0, HALF, BOX_Y);
+      bg.fillStyle(0xf8dce4, 1).fillRect(0, 230, HALF, BOX_Y - 230);
+      bg.fillStyle(0xd8c0a0, 1).fillEllipse(350, 205, 220, 46);
+      bg.fillStyle(0xc0a888, 1).fillEllipse(350, 210, 180, 30);
+      bg.fillStyle(0xd8c0a0, 1).fillEllipse(130, 392, 260, 60);
+      c.add(bg);
+
+      // noivo (foto ou desenho)
+      const look = G.groomLook(this, groomIdx);
+      const gs = this.add.image(HALF + 120, 150, look.portrait).setScale(look.scale + 0.1).setData('scale', look.scale + 0.1);
+      const brideImg = this.add.image(-120, 330, 'noiva_costas_' + this.team).setScale(4.4);
+      c.add([gs, brideImg]);
+
+      // caixas de info
+      c.add(box(this, 14, 52, 236, 74));
+      const gName = txt(this, 30, 66, groom.nome.toUpperCase().slice(0, 14), 12, '#202030', { pixel: true });
+      c.add(gName);
+      const gBar = new Bar(this, 92, 104, 140, 'RES');
+      c.add([gBar.g, gBar.label]);
+
+      c.add(box(this, 226, 268, 238, 96));
+      c.add(txt(this, 244, 282, this.teamCfg.nome.toUpperCase().slice(0, 13), 12, '#202030', { pixel: true }));
+      const bBar = new Bar(this, 306, 318, 140, 'PAC');
+      c.add([bBar.g, bBar.label]);
+      const bNum = txt(this, 446, 326, '100/100', 22, '#202030').setOrigin(1, 0);
+      c.add(bNum);
+      for (const b of bars) b.destroy();
+      flash.destroy();
+
+      this.tweens.add({ targets: gs, x: 350, duration: 700, ease: 'Quad.easeOut' });
+      this.tweens.add({ targets: brideImg, x: 120, duration: 700, ease: 'Quad.easeOut' });
+      await wait(this, 750);
+
+      let gHp = 100, bHp = 100;
+      const setB = async (v) => { bHp = Math.max(0, v); bNum.setText(Math.round(bHp) + '/100'); await bBar.set(bHp / 100, true); };
+
+      await this.type(inAdventure ? `${groom.nome} quer ser convencido! Canse ele e jogue a ALIANÇA!` : `Um noivo selvagem apareceu! É ${groom.nome}!`);
+      let result = null; // 'captured' | 'fled' | 'lost'
+      const groomTurn = async () => {
+        const atk = Phaser.Utils.Array.GetRandom(CONFIG.ataquesDosNoivos);
+        await this.type(`${groom.nome} usou "${atk}"`, 500);
+        sfx(this, 'sfx_golpe', 0.5);
+        this.tweens.add({ targets: gs, x: gs.x - 20, duration: 90, yoyo: true });
+        await this.blink(brideImg);
+        await setB(bHp - Phaser.Math.Between(9, 20));
+        if (bHp <= 0) {
+          await this.type('A noiva perdeu a paciência!');
+          if (inAdventure) {
+            await this.type('Respira fundo... conta até dez... e tenta de novo!');
+            await setB(100);
+            gHp = 100; await gBar.set(1, true);
+          } else {
+            await this.type(`${groom.nome} aproveitou e fugiu...`);
+            result = 'lost';
+          }
+        }
+      };
+
+      while (!result) {
+        const choice = await this.battleMenu(inAdventure);
+        if (choice === 0) {
+          const mv = await this.movesMenu();
+          if (mv < 0) continue;
+          const move = MOVES[mv];
+          this.closeMenuBox();
+          await this.type(`${brideName} usou ${move.nome}!`, 350);
+          this.tweens.add({ targets: brideImg, x: brideImg.x + 24, duration: 100, yoyo: true });
+          await this.hearts(brideImg, gs, mv === 1 ? 5 : 3);
+          if (Math.random() > move.acerto) {
+            await this.type('Mas ele se fez de desentendido... errou!');
+          } else {
+            sfx(this, 'sfx_golpe', 0.7);
+            await this.blink(gs);
+            const dmg = Phaser.Math.Between(move.dano[0], move.dano[1]);
+            const before = gHp;
+            gHp = Math.max(1, gHp - dmg);
+            await gBar.set(gHp / 100, true);
+            if (gHp === 1 && before > 1) await this.type(`${groom.nome} está rendido! Hora da ALIANÇA!`);
+            else if (dmg >= 40) await this.type('Foi super efetivo!');
+          }
+          await groomTurn();
+        } else if (choice === 1) {
+          this.closeMenuBox();
+          await this.type(`${brideName} jogou a ALIANÇA!`, 250);
+          const caught = await this.throwRing(gs, gHp);
+          if (caught) {
+            await this.type(`Isso! ${groom.nome} foi capturado!`);
+            result = 'captured';
+          } else {
+            await this.type(Phaser.Utils.Array.GetRandom(['Ah não! Ele escapou da aliança!', 'Quase! Ele ainda não está pronto!', 'Ele fugiu do compromisso... de novo!']));
+            await groomTurn();
+          }
+        } else {
+          this.closeMenuBox();
+          sfx(this, 'sfx_fuga', 0.6);
+          await this.type('A noiva deixou ele pensar um pouco... e saiu de fininho.');
+          result = 'fled';
+        }
+      }
+
+      if (result === 'captured' && !inAdventure) {
+        this.state.captured.push(groomIdx);
+        this.refreshHud();
+        const need = CONFIG.regras.noivosParaSair;
+        if (need && this.state.captured.length === need) {
+          this.world.refreshExit();
+          await this.type('Vocês têm noivos suficientes! O ALTAR (saída) se abriu!');
+        } else if (need && this.state.captured.length < need) {
+          await this.type(`Faltam ${need - this.state.captured.length} noivo(s) para abrir o altar.`);
+        }
+      }
+
+      this.closeTextBox();
+      const cover = this.add.rectangle(HALF / 2, H / 2, HALF, H, 0x000000).setDepth(70).setAlpha(0);
+      await new Promise((r) => this.tweens.add({ targets: cover, alpha: 1, duration: 250, onComplete: r }));
+      c.destroy();
+      gBar.destroy(); bBar.destroy();
+      this.battle = null;
+      this.state.inBattle = false;
+      Music.refresh(this);
+      await new Promise((r) => this.tweens.add({ targets: cover, alpha: 0, duration: 250, onComplete: r }));
+      cover.destroy();
+      this.mode = inAdventure ? prevMode : 'explore';
+      return result;
+    }
+
+    async blink(obj) {
+      for (let i = 0; i < 3; i++) { obj.setAlpha(0.15); await wait(this, 70); obj.setAlpha(1); await wait(this, 70); }
+    }
+
+    async hearts(from, to, n) {
+      const ps = [];
+      for (let i = 0; i < n; i++) {
+        const h = this.add.image(from.x + 40, from.y - 40, 'coracao').setScale(2).setDepth(35);
+        ps.push(new Promise((r) => this.tweens.add({
+          targets: h, x: to.x + Phaser.Math.Between(-30, 30), y: to.y + Phaser.Math.Between(-30, 30),
+          duration: 450, delay: i * 70, ease: 'Sine.easeIn', onComplete: () => { h.destroy(); r(); },
+        })));
+      }
+      await Promise.all(ps);
+    }
+
+    async throwRing(gs, gHp) {
+      const ring = this.add.image(110, 300, 'alianca').setScale(3).setDepth(35);
+      // arco até o noivo
+      await new Promise((r) => this.tweens.add({
+        targets: ring, x: gs.x, duration: 500, onComplete: r,
+      }));
+      this.tweens.add({ targets: ring, y: { from: 300, to: 110 }, duration: 250, ease: 'Quad.easeOut', yoyo: false });
+      this.tweens.add({ targets: ring, angle: 720, duration: 500 });
+      await wait(this, 260);
+      sfx(this, 'sfx_magia', 0.5);
+      await new Promise((r) => this.tweens.add({ targets: gs, scale: 0.1, alpha: 0, duration: 300, onComplete: r }));
+      await new Promise((r) => this.tweens.add({ targets: ring, y: 190, duration: 300, ease: 'Bounce.easeOut', onComplete: r }));
+
+      const chance = 0.2 + 0.8 * Math.pow(1 - gHp / 100, 1.3);
+      const caught = Math.random() < chance;
+      const shakes = caught ? 3 : Phaser.Math.Between(0, 2);
+      for (let i = 0; i < shakes; i++) {
+        await wait(this, 350);
+        await new Promise((r) => this.tweens.add({ targets: ring, angle: { from: -25, to: 25 }, duration: 120, yoyo: true, onComplete: () => { ring.angle = 0; r(); } }));
+      }
+      await wait(this, 350);
+      if (caught) {
+        for (let i = 0; i < 8; i++) {
+          const h = this.add.image(ring.x, ring.y, 'coracao').setScale(1.5).setDepth(36);
+          const a = (i / 8) * Math.PI * 2;
+          this.tweens.add({ targets: h, x: ring.x + Math.cos(a) * 70, y: ring.y + Math.sin(a) * 70, alpha: 0, duration: 700, onComplete: () => h.destroy() });
+        }
+        sfx(this, 'sfx_magia', 0.8);
+        await wait(this, 400);
+        ring.destroy();
+        return true;
+      }
+      ring.destroy();
+      const sc = gs.getData('scale');
+      await new Promise((r) => this.tweens.add({ targets: gs, scale: sc, alpha: 1, duration: 250, onComplete: r }));
+      return false;
+    }
+
+    menuBox(x, y, w, h) {
+      this.closeMenuBox();
+      const c = this.add.container(0, 0).setDepth(45);
+      c.add(box(this, x, y, w, h));
+      this.mb = c;
+      return c;
+    }
+    closeMenuBox() { if (this.mb) { this.mb.destroy(); this.mb = null; } }
+
+    async battleMenu(noFlee) {
+      const tb = this.textBox();
+      tb.arrow.setVisible(false);
+      tb.t.setText('O que a\nnoiva vai\nfazer?');
+      const c = this.menuBox(226, BOX_Y, HALF - 226, BOX_H);
+      const opts = (noFlee ? ['LUTAR', 'ALIANÇA'] : ['LUTAR', 'ALIANÇA', 'FUGIR']).map((s, i) => {
+        const t = txt(this, 266, BOX_Y + 26 + i * 34, s, 14, '#202030', { pixel: true });
+        c.add(t);
+        return { text: t };
+      });
+      return this.choose(opts, 1, false);
+    }
+
+    async movesMenu() {
+      const c = this.menuBox(0, BOX_Y, HALF, BOX_H);
+      const opts = MOVES.map((m, i) => {
+        const t = txt(this, 44 + (i % 2) * 222, BOX_Y + 22 + Math.floor(i / 2) * 50, m.nome, 28, '#202030');
+        c.add(t);
+        return { text: t };
+      });
+      c.add(txt(this, HALF - 20, H - 26, 'B = voltar', 20, '#7080a0').setOrigin(1, 0.5));
+      const r = await this.choose(opts, 2, true);
+      return r;
+    }
+
+    // ------------------------------------------------------------ QUIZ DOS MAGOS
+    async startQuiz(wiz) {
+      if (this.mode !== 'explore') return;
+      this.mode = 'quiz';
+      const item = ITEM_NAMES[wiz.recompensa] || wiz.recompensa.toUpperCase();
+      const st = this.state;
+      if (st.wizardsDone.has(wiz.idx)) {
+        await this.say([`${wiz.nome}: Já te dei minha ${item}. Agora corre que o altar te espera!`], true);
+        this.mode = 'explore';
+        return;
+      }
+      const cd = (this.cooldowns || (this.cooldowns = {}))[wiz.idx] || 0;
+      if (this.time.now < cd) {
+        const s = Math.ceil((cd - this.time.now) / 1000);
+        await this.say([`${wiz.nome}: Hmm... volte em ${s} segundo(s) para outra pergunta.`], true);
+        this.mode = 'explore';
+        return;
+      }
+      await this.say([`Eu sou o ${wiz.nome}! Acerte minha pergunta e ganhe uma ${item}!`], true);
+
+      // escolhe pergunta ainda não usada por este time
+      const all = CONFIG.perguntas.map((_, i) => i);
+      let free = all.filter((i) => !st.usedQuestions.has(i));
+      if (!free.length) { st.usedQuestions.clear(); free = all; }
+      const qi = Phaser.Utils.Array.GetRandom(free);
+      st.usedQuestions.add(qi);
+      const q = CONFIG.perguntas[qi];
+
+      // painel da pergunta
+      const c = this.add.container(0, 0).setDepth(40);
+      const shade = this.add.rectangle(HALF / 2, H / 2, HALF, H, 0x100818, 0.6);
+      c.add(shade);
+      c.add(box(this, 10, 50, HALF - 20, H - 60));
+      const wsp = this.add.sprite(52, 100, 'personagens', 140).setScale(4).play('mago_idle');
+      c.add(wsp);
+      c.add(txt(this, 92, 70, wiz.nome.toUpperCase(), 12, '#5a3a9a', { pixel: true }));
+      c.add(txt(this, 92, 92, `prêmio: ${item}`, 24, '#a05070'));
+      const qt = txt(this, 30, 140, q.pergunta, 30, '#202030', { wordWrap: { width: HALF - 60 }, lineSpacing: -4 });
+      c.add(qt);
+      const top = Math.max(250, 140 + qt.height + 20);
+      const opts = q.alternativas.map((a, i) => {
+        const t = txt(this, 66, top + i * 52, `${'ABCD'[i]}) ${a}`, 30, '#202030', { wordWrap: { width: HALF - 110 } });
+        c.add(t);
+        return { text: t };
+      });
+      const ans = await this.choose(opts, 1, false);
+      const right = ans === q.certa - 1;
+      opts[q.certa - 1].text.setColor('#20a050');
+      if (!right) opts[ans].text.setColor('#d03040');
+      await wait(this, 700);
+      c.destroy();
+
+      if (right) {
+        sfx(this, 'sfx_magia', 0.8);
+        st.wizardsDone.add(wiz.idx);
+        await this.say(['ACERTOU! Muito bem, noiva!'], true);
+        await this.giveItem(wiz.recompensa);
+      } else {
+        this.cooldowns[wiz.idx] = this.time.now + CONFIG.regras.esperaAoErrar * 1000;
+        await this.say([`Errou! A certa era: ${q.alternativas[q.certa - 1]}.`, `Volte em ${CONFIG.regras.esperaAoErrar} segundos para outra pergunta.`], true);
+      }
+      this.mode = 'explore';
+    }
+
+    async giveItem(kind) {
+      const known = { tocha: 'tocha', picareta: 'picareta', bussola: 'bussola' };
+      const icon = this.add.image(HALF / 2, H / 2 - 30, known[kind] || 'coracao').setScale(1).setDepth(60);
+      this.tweens.add({ targets: icon, scale: 6, duration: 500, ease: 'Back.easeOut' });
+      sfx(this, 'sfx_magia', 0.7);
+      Input.rumble(this.team, 400, 0.5);
+      if (kind === 'tocha') {
+        this.state.torches++;
+        this.world.setVision(this.state.torches, true);
+        this.refreshHud();
+        await this.say(['Vocês ganharam uma TOCHA! Agora dá pra enxergar mais longe.'], true);
+      } else if (kind === 'picareta') {
+        this.state.pickaxe = true;
+        this.refreshHud();
+        await this.say(['Vocês ganharam a PICARETA! Fiquem de frente para uma pedra e apertem A para quebrar.'], true);
+      } else if (kind === 'bussola') {
+        this.state.compass = true;
+        this.refreshHud();
+        await this.say(['Vocês ganharam a BÚSSOLA! A seta no canto aponta para o próximo noivo (ou para o altar).'], true);
+      } else if (kind) {
+        this.state.prizes.push(kind);
+        await this.say(['PRÊMIO: ' + kind], true);
+      }
+      icon.destroy();
+    }
+
+    // ------------------------------------------------------------ AVENTURA DOS NOIVOS
+    portrait(groomIdx) {
+      const groom = CONFIG.noivos[groomIdx];
+      const c = this.add.container(0, 0).setDepth(38);
+      c.add(box(this, 16, 50, HALF - 32, 150));
+      const look = G.groomLook(this, groomIdx);
+      c.add(this.add.circle(96, 125, 58, 0xf8dce4));
+      c.add(this.add.image(96, 125, look.portrait).setScale(look.scale));
+      c.add(txt(this, 170, 76, groom.nome.toUpperCase().slice(0, 14), 14, '#202030', { pixel: true }));
+      const n = Match.maze.grooms.findIndex((g) => g.idx === groomIdx);
+      c.add(txt(this, 170, 104, `Aventura ${n + 1} de ${Match.maze.grooms.length}`, 26, '#a05070'));
+      c.add(txt(this, 170, 134, 'Prêmio: ???', 26, '#6878a8'));
+      c.setAlpha(0);
+      this.tweens.add({ targets: c, alpha: 1, duration: 250 });
+      return c;
+    }
+
+    async askOptions(question, options) {
+      await this.type(question, -1);
+      const longest = Math.max(...options.map((o) => o.length));
+      const w = Math.min(HALF - 20, Math.max(150, longest * 14 + 70));
+      const h = options.length * 44 + 26;
+      const c = this.menuBox(HALF - w - 6, BOX_Y - h - 4, w, h);
+      const opts = options.map((o, i) => {
+        const t = txt(this, HALF - w + 40, BOX_Y - h + 12 + i * 44, o, 30, '#202030');
+        c.add(t);
+        return { text: t };
+      });
+      const r = await this.choose(opts, 1, false);
+      this.closeMenuBox();
+      return r;
+    }
+
+    async startAdventure(groomIdx) {
+      if (this.mode !== 'explore') return false;
+      this.mode = 'adventure';
+      const groom = CONFIG.noivos[groomIdx];
+      const steps = groom.aventura || [];
+      let card = this.portrait(groomIdx);
+      const cheers = ['Isso aí!', 'Acertou!', 'Muito bem!', 'Essa noiva conhece o noivo!'];
+      for (const step of steps) {
+        if (typeof step === 'string') { await this.type(`${groom.nome}: ${step}`); continue; }
+        if (step.narrador) { await this.type(step.narrador); continue; }
+        if (step.luta) {
+          this.closeTextBox();
+          card.destroy();
+          await this.startBattle(groomIdx, true);
+          card = this.portrait(groomIdx);
+          continue;
+        }
+        if (step.pergunta) {
+          const options = step.opcoes || ['SIM', 'NÃO'];
+          for (;;) {
+            const ans = await this.askOptions(step.pergunta, options);
+            if (ans === step.certa - 1) {
+              sfx(this, 'sfx_magia', 0.5);
+              await this.type(step.acertou ? `${groom.nome}: ${step.acertou}` : Phaser.Utils.Array.GetRandom(cheers));
+              break;
+            }
+            sfx(this, 'sfx_fuga', 0.5);
+            this.cameras.main.shake(200, 0.006);
+            Input.rumble(this.team, 300, 1);
+            await this.type(step.errou ? `${groom.nome}: ${step.errou}` : 'Hmm... não foi isso! Tenta de novo.');
+            const secs = CONFIG.regras.esperaAoErrar || 0;
+            for (let s = secs; s > 0; s--) { await this.type(`Esperem ${s}...`, 700); }
+          }
+        }
+      }
+      this.closeTextBox();
+      card.destroy();
+      this.state.captured.push(groomIdx);
+      this.refreshHud();
+      await this.giveItem(groom.premio);
+      const need = needGrooms();
+      const lines = [`${groom.nome} agora segue a noiva!`];
+      if (this.state.captured.length === need) lines.push('Todos os noivos estão com vocês! O ALTAR (saída) se abriu!');
+      else lines.push(`Faltam ${need - this.state.captured.length} noivo(s) para abrir o altar.`);
+      await this.say(lines, true);
+      this.mode = 'explore';
+      return true;
+    }
+  }
+
+  window.UIScenes = [class extends UI { constructor() { super(0); } }, class extends UI { constructor() { super(1); } }];
+})();

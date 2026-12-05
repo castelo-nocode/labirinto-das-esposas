@@ -1,0 +1,313 @@
+// Cena do labirinto de um time (metade da tela).
+(function () {
+  const { HALF, GAP, H, ZOOM, TILE } = G;
+  const T = Maze.T;
+  const STEP_MS = 170;
+  const V = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
+  const SIGHT = 4; // quantos quadradinhos o noivo enxerga à frente
+
+  function dirFromTo(a, b) {
+    if (b.x > a.x) return 'right';
+    if (b.x < a.x) return 'left';
+    if (b.y > a.y) return 'down';
+    return 'up';
+  }
+
+  window.needGrooms = () => {
+    const r = CONFIG.regras.noivosParaSair;
+    return r === 'todos' || r == null ? Match.maze.grooms.length : Math.min(r, Match.maze.grooms.length);
+  };
+
+  class World extends Phaser.Scene {
+    constructor(team) { super('world' + team); this.team = team; }
+
+    create() {
+      const team = this.team;
+      this.input2 = Input.teams[team];
+      this.state = Match.teams[team];
+      this.ui = this.scene.get('ui' + team);
+      const mz = Match.maze;
+      this.mz = mz;
+
+      const cam = this.cameras.main;
+      cam.setViewport(team * (HALF + GAP), 0, HALF, H);
+      cam.setZoom(ZOOM);
+      cam.setBackgroundColor('#000000');
+      cam.setRoundPixels(true);
+
+      this.tiles = mz.tiles.map((row) => row.slice());
+      this.map = this.make.tilemap({ data: this.tiles, tileWidth: TILE, tileHeight: TILE });
+      const ts = this.map.addTilesetImage('tileset', 'tileset', TILE, TILE, 0, 0);
+      this.layer = this.map.createLayer(0, ts, 0, 0);
+
+      // magos (becos sem saída)
+      this.wizards = mz.wizards.map((m) => {
+        const s = this.add.sprite(m.x * TILE + 8, m.y * TILE + 6, 'personagens', 140).setDepth(4);
+        this.faceSprite(s, m.facing, 140);
+        return { ...m, sprite: s, base: 140 };
+      });
+
+      // noivos (no caminho)
+      this.grooms = mz.grooms.map((g) => {
+        const look = G.groomLook(this, g.idx);
+        const base = look.base;
+        const s = this.add.sprite(g.x * TILE + 8, g.y * TILE + 6, look.walkTex, base).setDepth(4);
+        this.faceSprite(s, g.facing, base);
+        return { ...g, sprite: s, base, done: false, busy: false };
+      });
+
+      // noiva
+      this.px = mz.start.x; this.py = mz.start.y;
+      this.facing = 'down';
+      this.player = this.add.sprite(this.px * TILE + 8, this.py * TILE + 6, 'noivas', team * 10).setDepth(5);
+      this.moving = false;
+      this.trail = []; // casas por onde a noiva passou (para os noivos seguirem)
+      this.followers = [];
+
+      // escuridão que acompanha a noiva
+      this.dark = this.add.image(this.player.x, this.player.y, 'escuro').setDepth(10);
+      this.setVision(0, false);
+
+      cam.startFollow(this.player, true);
+      cam.setBounds(-200, -200, mz.w * TILE + 400, mz.h * TILE + 400);
+      this.lastBlockMsg = 0;
+
+      this.events.on('shutdown', () => { this.tweens.killAll(); });
+      // modo festa: todo mundo para e dança na batida
+      const onBeat = (n) => this.danceBeat(n);
+      const onDisco = (on) => this.setDisco(on);
+      this.game.events.on('disco-beat', onBeat);
+      this.game.events.on('disco', onDisco);
+      this.events.once('shutdown', () => { this.game.events.off('disco-beat', onBeat); this.game.events.off('disco', onDisco); });
+    }
+
+    dancers() {
+      const list = [{ s: this.player, base: this.team * 10 }];
+      for (const g of this.grooms) list.push({ s: g.sprite, base: g.base });
+      for (const m of this.wizards) list.push({ s: m.sprite, base: 140 });
+      return list;
+    }
+
+    setDisco(on) {
+      this.tweens.add({ targets: this.dark, alpha: on ? 0.45 : 1, duration: 600 });
+      if (on) return;
+      this.faceSprite(this.player, this.facing, this.team * 10);
+      for (const g of this.grooms) if (!g.done) this.faceSprite(g.sprite, g.facing, g.base);
+      for (const m of this.wizards) this.faceSprite(m.sprite, m.facing, 140);
+    }
+
+    danceBeat(n) {
+      const moves = ['down', 'left', 'down', 'right', 'up', 'right', 'down', 'left'];
+      this.dancers().forEach(({ s, base }, k) => {
+        if (!s || !s.visible) return;
+        this.faceSprite(s, moves[(n + k) % moves.length], base);
+        if ((n + k) % 2 === 0) this.tweens.add({ targets: s, y: s.y - 4, duration: 110, yoyo: true, ease: 'Quad.Out' });
+      });
+    }
+
+    faceSprite(s, dir, base) {
+      s.setFlipX(dir === 'left');
+      s.setFrame(base + (dir === 'down' ? 0 : dir === 'up' ? 1 : 2));
+    }
+
+    walkAnim(s, dir, base) {
+      // anima trocando quadros (vale para noiva e noivos)
+      s.setFlipX(dir === 'left');
+      const frames = dir === 'down' ? [4, 0, 5, 0] : dir === 'up' ? [6, 1, 7, 1] : [8, 2, 9, 2];
+      s.walkFrame = ((s.walkFrame || 0) + 1) % 4;
+      s.setFrame(base + frames[s.walkFrame]);
+      s.setData('stepTimer', this.time.delayedCall(STEP_MS / 2, () => {
+        s.walkFrame = (s.walkFrame + 1) % 4; s.setFrame(base + frames[s.walkFrame]);
+      }));
+    }
+
+    setVision(level, animate) {
+      const r = CONFIG.regras.visao[Math.min(level, CONFIG.regras.visao.length - 1)];
+      const scale = (r * TILE) / 32;
+      if (!animate) { this.dark.setScale(scale); return; }
+      this.tweens.add({ targets: this.dark, scale, duration: 1200, ease: 'Sine.easeOut' });
+    }
+
+    tileAt(x, y) {
+      if (x < 0 || y < 0 || x >= this.mz.w || y >= this.mz.h) return T.WALL;
+      return this.tiles[y][x];
+    }
+    wizardAt(x, y) { return this.wizards.find((m) => m.x === x && m.y === y); }
+    groomAt(x, y) { return this.grooms.find((g) => !g.done && g.x === x && g.y === y); }
+
+    exitOpen() { return this.state.captured.length >= needGrooms(); }
+
+    refreshExit() {
+      const e = this.mz.exit;
+      const want = this.exitOpen() ? T.EXIT_OPEN : T.EXIT;
+      if (this.tiles[e.y][e.x] !== want) {
+        this.tiles[e.y][e.x] = want;
+        this.map.putTileAt(want, e.x, e.y);
+      }
+    }
+
+    passable(x, y) {
+      const t = this.tileAt(x, y);
+      if (t === T.WALL || t === T.ROCK || t === T.EXIT) return false;
+      return !this.wizardAt(x, y) && !this.groomAt(x, y);
+    }
+
+    front() {
+      const d = V[this.facing];
+      return { x: this.px + d[0], y: this.py + d[1] };
+    }
+
+    // próximo objetivo (para a bússola): noivo que falta, senão a saída
+    objective() {
+      const g = this.grooms.find((gg) => !gg.done);
+      if (g) return { x: g.x, y: g.y };
+      return this.mz.exit;
+    }
+
+    update(time) {
+      const ui = this.ui;
+      this.dark.setPosition(this.player.x, this.player.y);
+      if (window.Disco && Disco.on) return; // festa: ninguém anda
+      if (!ui || ui.mode !== 'explore' || time < Match.startAt || Match.winner != null) return;
+      if (this.moving) return;
+      const inp = this.input2;
+
+      if (inp.justDown('a')) { this.interact(); return; }
+
+      const dir = inp.dir();
+      if (!dir) { this.faceSprite(this.player, this.facing, this.team * 10); return; }
+      this.facing = dir;
+      const f = this.front();
+      if (!this.passable(f.x, f.y)) {
+        this.faceSprite(this.player, dir, this.team * 10);
+        const t = this.tileAt(f.x, f.y);
+        if ((t === T.EXIT || t === T.ROCK || this.groomAt(f.x, f.y)) && time - this.lastBlockMsg > 1500) { this.lastBlockMsg = time; this.interact(); }
+        return;
+      }
+      this.trail.unshift({ x: this.px, y: this.py });
+      this.trail.length = Math.min(this.trail.length, 12);
+      this.moving = true;
+      this.px = f.x; this.py = f.y;
+      this.walkAnim(this.player, dir, this.team * 10);
+      this.tweens.add({
+        targets: this.player, x: f.x * TILE + 8, y: f.y * TILE + 6, duration: STEP_MS,
+        onComplete: () => { this.moving = false; this.arrived(); },
+      });
+      this.moveFollowers();
+    }
+
+    moveFollowers() {
+      this.followers.forEach((g, k) => {
+        const to = this.trail[k];
+        if (!to || (to.x === g.fx && to.y === g.fy)) return;
+        const dir = dirFromTo({ x: g.fx, y: g.fy }, to);
+        g.fx = to.x; g.fy = to.y;
+        this.walkAnim(g.sprite, dir, g.base);
+        this.tweens.add({ targets: g.sprite, x: to.x * TILE + 8, y: to.y * TILE + 6, duration: STEP_MS });
+      });
+    }
+
+    arrived() {
+      const t = this.tileAt(this.px, this.py);
+      if (t === T.FLOWERS) sfx(this, 'sfx_passo', 0.2);
+      if (t === T.EXIT_OPEN) { this.ui.win(); return; }
+      const g = this.spotted();
+      if (g) this.challenge(g);
+    }
+
+    // algum noivo viu a noiva? (na frente dele, até SIGHT casas, sem parede no meio; ou colado nela)
+    spotted() {
+      for (const g of this.grooms) {
+        if (g.done || g.busy) continue;
+        const dist = Math.abs(g.x - this.px) + Math.abs(g.y - this.py);
+        if (dist === 1) return g;
+        const [dx, dy] = V[g.facing];
+        for (let k = 1; k <= SIGHT; k++) {
+          const x = g.x + dx * k, y = g.y + dy * k;
+          const tt = this.tileAt(x, y);
+          if (tt === T.WALL || tt === T.ROCK) break;
+          if (x === this.px && y === this.py) return g;
+        }
+      }
+      return null;
+    }
+
+    async challenge(g) {
+      if (this.ui.mode !== 'explore') return;
+      g.busy = true;
+      this.ui.mode = 'busy';
+      // encontrou um noivo: música de batalha para os dois times
+      this.ui.state.withGroom = true;
+      Music.encounter(this);
+      // "!" em cima do noivo
+      const bang = this.add.image(g.sprite.x, g.sprite.y - 17, 'exclamacao').setDepth(12).setScale(0.55);
+      sfx(this, 'sfx_magia', 0.4);
+      Input.rumble(this.team, 250, 0.8);
+      this.tweens.add({ targets: bang, y: bang.y - 3, duration: 120, yoyo: true, repeat: 2 });
+      await G.wait(this, 800);
+      bang.destroy();
+      // noivo anda até ficar colado na noiva
+      while (Math.abs(g.x - this.px) + Math.abs(g.y - this.py) > 1) {
+        const dir = dirFromTo(g, { x: this.px, y: this.py });
+        g.x += V[dir][0]; g.y += V[dir][1];
+        this.walkAnim(g.sprite, dir, g.base);
+        await new Promise((r) => this.tweens.add({ targets: g.sprite, x: g.x * TILE + 8, y: g.y * TILE + 6, duration: STEP_MS * 1.3, onComplete: r }));
+      }
+      this.faceSprite(g.sprite, dirFromTo(g, { x: this.px, y: this.py }), g.base);
+      this.facing = dirFromTo({ x: this.px, y: this.py }, g);
+      this.faceSprite(this.player, this.facing, this.team * 10);
+      this.ui.mode = 'explore';
+      const ok = await this.ui.startAdventure(g.idx);
+      g.busy = false;
+      this.ui.state.withGroom = false;
+      Music.refresh(this);
+      if (ok) this.join(g);
+    }
+
+    join(g) {
+      g.done = true;
+      g.fx = g.x; g.fy = g.y;
+      this.followers.push(g);
+      g.sprite.setDepth(4.5 - this.followers.length * 0.01);
+      this.refreshExit();
+    }
+
+    async interact() {
+      const f = this.front();
+      const wiz = this.wizardAt(f.x, f.y);
+      if (wiz) {
+        this.faceSprite(wiz.sprite, OPP[this.facing], 140);
+        await this.ui.startQuiz(wiz);
+        this.faceSprite(wiz.sprite, wiz.facing, 140);
+        return;
+      }
+      const g = this.groomAt(f.x, f.y);
+      if (g && !g.busy) { this.challenge(g); return; }
+      const t = this.tileAt(f.x, f.y);
+      if (t === T.ROCK) {
+        if (this.state.pickaxe) await this.breakRock(f.x, f.y);
+        else await this.ui.say(['Uma pedra enorme bloqueia o caminho.', 'Com uma PICARETA dava pra quebrar...']);
+      } else if (t === T.EXIT) {
+        const need = needGrooms();
+        await this.ui.say([`O ALTAR está trancado!`, `Ele só abre quando ${need} noivos estiverem com vocês. Agora são ${this.state.captured.length}.`]);
+      }
+    }
+
+    async breakRock(x, y) {
+      this.ui.mode = 'busy';
+      sfx(this, 'sfx_golpe', 0.8);
+      this.cameras.main.shake(250, 0.01);
+      for (let i = 0; i < 6; i++) {
+        const b = this.add.rectangle(x * TILE + 8, y * TILE + 8, 3, 3, 0x9090a0).setDepth(6);
+        this.tweens.add({ targets: b, x: b.x + Phaser.Math.Between(-14, 14), y: b.y + Phaser.Math.Between(-14, 10), alpha: 0, duration: 500, onComplete: () => b.destroy() });
+      }
+      this.tiles[y][x] = T.RUBBLE;
+      this.map.putTileAt(T.RUBBLE, x, y);
+      await G.wait(this, 300);
+      this.ui.mode = 'explore';
+    }
+  }
+
+  window.WorldScenes = [class extends World { constructor() { super(0); } }, class extends World { constructor() { super(1); } }];
+})();

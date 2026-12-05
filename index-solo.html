@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#d94f7d" />
+  <title>Labirinto das Noivas</title>
+  <style>
+    /* VOICE: brincadeira de despedida, carinhosa e retrô.
+       IDEA: o celular vira um Game Boy Color rosa de noiva.
+       PICTURE: a tela do jogo, grande, dentro da moldura do console.
+       COLOUR and TYPE: carcaça rosa-framboesa, moldura ameixa, botões ameixa e A dourado; letras pixel.
+       LAYOUT: em pé = tela em cima, controle embaixo; deitado = direcional | tela | botões. */
+    :root {
+      --case: #d94f7d; --case-hi: #ef7aa0; --case-lo: #a8335c;
+      --bezel: #2a1426; --btn: #3a1d33; --btn-hi: #5a3050; --gold: #ffd23f; --gold-lo: #c99a10;
+      --ink: #fff3f7; --label: #5a1834;
+    }
+    * { box-sizing: border-box; min-width: 0; }
+    html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--case); }
+    body {
+      position: fixed; inset: 0;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+      touch-action: none;
+      font: 600 14px/1.2 "Trebuchet MS", system-ui, sans-serif; color: var(--ink);
+      background: radial-gradient(120% 70% at 30% 0%, var(--case-hi), var(--case) 55%, var(--case-lo));
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      display: grid; gap: 12px;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: minmax(0, 1fr) auto auto;
+      grid-template-areas: "tela tela" "dpad ab" "menu menu";
+    }
+    .tela {
+      grid-area: tela; background: var(--bezel); border-radius: 14px 14px 44px 14px;
+      padding: 10px; box-shadow: inset 0 2px 0 rgba(255,255,255,.08), 0 3px 0 var(--case-lo);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    #jogo { flex: 1; min-height: 0; border-radius: 4px; overflow: hidden; background: #000; }
+    .marca { font: 400 11px/1 "Press Start 2P", monospace; letter-spacing: 0; color: #c9a0bd; text-align: center; padding-top: 2px; }
+
+    /* direcional em cruz */
+    .dpad { grid-area: dpad; justify-self: center; align-self: center; position: relative; width: 156px; height: 156px; touch-action: none; }
+    .dpad .arm { position: absolute; background: var(--btn); box-shadow: 0 4px 0 #1c0d19; }
+    .dpad .h { left: 0; right: 0; top: 52px; height: 52px; border-radius: 10px; }
+    .dpad .v { top: 0; bottom: 0; left: 52px; width: 52px; border-radius: 10px; }
+    .dpad .hub { position: absolute; left: 62px; top: 62px; width: 32px; height: 32px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, var(--btn-hi), var(--btn)); }
+    .dpad .seta { position: absolute; width: 0; height: 0; border: 10px solid transparent; opacity: .55; transition: opacity .05s; }
+    .dpad .s-up { left: 68px; top: 10px; border-bottom-color: var(--ink); }
+    .dpad .s-down { left: 68px; bottom: 10px; border-top-color: var(--ink); }
+    .dpad .s-left { top: 68px; left: 10px; border-right-color: var(--ink); }
+    .dpad .s-right { top: 68px; right: 10px; border-left-color: var(--ink); }
+    .dpad.on-up .s-up, .dpad.on-down .s-down, .dpad.on-left .s-left, .dpad.on-right .s-right { opacity: 1; filter: drop-shadow(0 0 6px var(--gold)); }
+    .dpad.on-up .v, .dpad.on-down .v, .dpad.on-left .h, .dpad.on-right .h { background: var(--btn-hi); }
+
+    /* botões A e B, inclinados como no console */
+    .ab { grid-area: ab; justify-self: center; align-self: center; position: relative; width: 170px; height: 150px; }
+    .bt {
+      position: absolute; width: 76px; height: 76px; border-radius: 50%; border: 0; padding: 0;
+      font: 400 20px/1 "Press Start 2P", monospace; color: var(--ink); touch-action: none; cursor: pointer;
+      background: radial-gradient(circle at 38% 30%, var(--btn-hi), var(--btn) 70%);
+      box-shadow: 0 5px 0 #1c0d19, inset 0 -3px 0 rgba(0,0,0,.25);
+      transition: transform .05s, box-shadow .05s;
+    }
+    .bt.on { transform: translateY(4px); box-shadow: 0 1px 0 #1c0d19, inset 0 -2px 0 rgba(0,0,0,.25); }
+    #btnA { right: 0; top: 6px; width: 84px; height: 84px; color: #3a2400; background: radial-gradient(circle at 38% 30%, #ffe680, var(--gold) 60%, var(--gold-lo)); box-shadow: 0 5px 0 #7a5a00, inset 0 -3px 0 rgba(0,0,0,.15); }
+    #btnA.on { box-shadow: 0 1px 0 #7a5a00; }
+    #btnB { left: 0; bottom: 6px; }
+    #btnFalar { left: 14px; top: 0; width: 54px; height: 54px; font: 400 24px/1 system-ui, sans-serif; }
+    .ab small { position: absolute; font: 700 11px/1 system-ui, sans-serif; color: var(--label); }
+    .ab .la { right: 6px; top: 98px; } .ab .lb { left: 8px; bottom: -10px; }
+
+    .menu { grid-area: menu; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+    .menu button {
+      min-height: 44px; min-width: 96px; padding: 0 14px; border-radius: 22px; border: 0;
+      background: var(--case-lo); color: var(--ink); font: 700 15px/1 system-ui, sans-serif;
+      box-shadow: inset 0 2px 0 rgba(0,0,0,.2); touch-action: manipulation;
+    }
+    .menu button:focus-visible, .bt:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+    /* celular deitado: direcional | tela | botões */
+    @media (orientation: landscape) and (max-height: 560px) {
+      body { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "dpad tela ab" "dpad tela menu"; gap: 10px; }
+      .tela { border-radius: 12px; padding: 6px; }
+      .marca { display: none; }
+      .menu { flex-direction: column; gap: 8px; align-self: end; }
+      .menu button { min-width: 110px; min-height: 40px; }
+    }
+    /* telas baixas em pé (iPhone SE): controle menor */
+    @media (orientation: portrait) and (max-height: 700px) {
+      .dpad { transform: scale(.85); } .ab { transform: scale(.85); }
+      body { gap: 4px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .bt, .dpad .seta { transition: none; } }
+  </style>
+</head>
+<body>
+  <div class="tela">
+    <div id="jogo"></div>
+    <div class="marca">NOIVA COLOR</div>
+  </div>
+  <div class="dpad" id="dpad" aria-label="Direcional">
+    <div class="arm h"></div><div class="arm v"></div><div class="hub"></div>
+    <div class="seta s-up"></div><div class="seta s-down"></div><div class="seta s-left"></div><div class="seta s-right"></div>
+  </div>
+  <div class="ab">
+    <button class="bt" id="btnB" aria-label="Botão B, voltar">B</button>
+    <button class="bt" id="btnA" aria-label="Botão A, confirmar">A</button>
+    <button class="bt" id="btnFalar" aria-label="A noiva fala uma frase">💬</button>
+    <small class="la">confirmar</small><small class="lb">voltar</small>
+  </div>
+  <div class="menu">
+    <button id="btnSom" aria-pressed="true">Som: ligado</button>
+    <button id="btnFesta" aria-label="Modo festa">🪩 Festa</button>
+    <button id="btnInicio">Início</button>
+  </div>
+  <script>window.SOLO = true; window.ASSET = (n) => 'assets/' + n;</script>
+  <!--BUILD:SCRIPTS-->
+  <script src="src/phaser.min.js"></script>
+  <script src="config.js"></script>
+  <script src="src/input.js"></script>
+  <script src="src/common.js"></script>
+  <script src="src/maze.js"></script>
+  <script src="src/scenes-menu.js"></script>
+  <script src="src/world.js"></script>
+  <script src="src/ui.js"></script>
+  <script src="src/scene-controles.js"></script>
+  <script src="src/disco.js"></script>
+  <script src="src/touch.js"></script>
+  <script src="src/main.js"></script>
+  <!--/BUILD:SCRIPTS-->
+</body>
+</html>

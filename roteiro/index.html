@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monte sua aventura</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: animado e claro, um convite de amigo, nada de manual técnico
+   IDEA: a página se comporta como uma caixa de diálogo de jogo de Game Boy Color
+   PICTURE: uma cena do jogo em HTML: retrato do noivo, fala e menu SIM/NÃO
+   COLOUR and TYPE: rosa do jogo #ff6f9c, lilás #a98bff, ameixa escura #1a1426; Press Start 2P nos títulos, VT323 na cena, Nunito no texto
+   LAYOUT: faixa de abertura com a cena; depois uma coluna calma com passos, lista, regras e o prompt com botão de copiar */
+:root{color-scheme:light dark;--bg:light-dark(#fff6fa,#120d1b);--ink:light-dark(#241a30,#f3ecf8);--soft:light-dark(#6a5a78,#b9aec8);--card:light-dark(#ffffff,#1e1630);--line:light-dark(#ead7e3,#33284a);--rosa:#ff6f9c;--lilas:#a98bff;--ameixa:#1a1426;--code:light-dark(#2a1f3a,#0c0814)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Nunito,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1000px;margin:0 auto}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+h1,h2{font-family:"Press Start 2P",monospace;font-weight:400;line-height:1.35;text-wrap:balance;margin:0}
+h1{font-size:clamp(22px,3.6vw,34px);color:#ffd6e6;text-shadow:3px 3px 0 #702040}
+h2{font-size:clamp(15px,2vw,19px);color:var(--rosa);margin-bottom:14px}
+.topo{background:var(--ameixa);color:#f3ecf8;background-image:radial-gradient(#ffffff22 1px,transparent 1.5px);background-size:22px 22px}
+.topo .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,4vw,48px);align-items:center}
+.topo p{font-size:18px;color:#d8cde8;margin:18px 0 0;max-width:34em}
+/* cena do jogo */
+.tv{background:#000;border-radius:14px;padding:14px;box-shadow:0 0 0 6px #2b2140,0 18px 40px #0008;font-family:VT323,monospace;color:#202030}
+.gb{background:#f8f8f0;border:3px solid #202030;border-radius:10px;box-shadow:inset 0 0 0 3px #f8f8f0,inset 0 0 0 5px #6878a8;padding:12px 16px}
+.cartao{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.cartao svg{width:86px;height:86px;flex:none;border-radius:50%;background:#f8dce4}
+.cartao b{font-family:"Press Start 2P",monospace;font-size:12px;font-weight:400;display:block}
+.cartao span{font-size:22px;color:#a05070}
+.cena{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.fala{font-size:24px;line-height:1.05;min-height:96px}
+.menu{font-size:24px;line-height:1.3;padding:8px 16px 8px 30px;position:relative}
+.menu i{position:absolute;left:10px;top:9px;color:#c03050;font-style:normal}
+/* conteúdo */
+.passos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;list-style:none;padding:0;margin:0;counter-reset:p}
+.passos li{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:16px 18px;counter-increment:p}
+.passos li::before{content:counter(p);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--lilas);color:#1a1426;font:400 13px "Press Start 2P",monospace;margin-bottom:8px}
+.lista{columns:2 320px;column-gap:28px;padding-left:20px;margin:0}
+.lista li{break-inside:avoid;margin-bottom:10px}
+.lista b{color:var(--ink)}
+.nota{color:var(--soft);font-size:15px;margin-top:12px}
+table{border-collapse:collapse;width:100%;background:var(--card);border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--soft);font-weight:700}
+td:last-child,th:last-child{text-align:right;white-space:nowrap}
+.copiar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+button{min-height:44px;padding:0 20px;border:0;border-radius:22px;background:var(--rosa);color:#1a1426;font:800 16px Nunito,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 0 #b0406a}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #b0406a}
+button:focus-visible{outline:3px solid var(--lilas);outline-offset:3px}
+#ok{color:var(--soft);font-size:15px}
+pre{background:var(--code);color:#f0e8f8;border-radius:14px;padding:18px 20px;font:14.5px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;margin:0;max-height:70vh;overflow-y:auto}
+@media(max-width:760px){.topo .wrap{grid-template-columns:minmax(0,1fr)}.passos{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}.fala{font-size:21px}.menu{font-size:21px}}
+@media(prefers-reduced-motion:no-preference){.menu i{animation:pisca .8s steps(2) infinite}@keyframes pisca{50%{opacity:.2}}}
+</style>
+</head>
+<body>
+<header class="band topo">
+  <div class="wrap">
+    <div>
+      <h1>Monte a sua aventura</h1>
+      <p>No jogo das noivas, cada noivo vira uma fase. Quando a equipe chega até você, começa a sua aventura: falas, perguntas sobre vocês dois e, se quiser, uma luta no final. Aqui está tudo o que você precisa preparar.</p>
+    </div>
+    <div class="tv" aria-label="Exemplo de como a aventura aparece no jogo">
+      <div class="gb cartao">
+        <svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="4" y="3" width="8" height="8" fill="#e2aa82"/><rect x="4" y="2" width="8" height="2" fill="#342420"/><rect x="3" y="3" width="1" height="4" fill="#342420"/><rect x="12" y="3" width="1" height="4" fill="#342420"/>
+          <rect x="5" y="6" width="2" height="1" fill="#462418"/><rect x="9" y="6" width="2" height="1" fill="#462418"/><rect x="4" y="8" width="8" height="3" fill="#4e382e"/><rect x="6" y="9" width="4" height="1" fill="#fff"/>
+          <rect x="3" y="12" width="10" height="4" fill="#2e2e40"/><rect x="7" y="12" width="2" height="4" fill="#fafaff"/><rect x="7" y="12" width="2" height="1" fill="#c8283c"/>
+        </svg>
+        <div><b>NOIVO</b><span>Aventura 1 de 4</span></div>
+      </div>
+      <div class="cena">
+        <div class="gb fala">Noivo: Antes de eu te seguir, me diz uma coisa: você me ama mesmo de pijama velho?</div>
+        <div class="gb menu"><i>▶</i>SIM<br>NÃO</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="band">
+    <div class="wrap">
+      <h2>Como funciona</h2>
+      <ol class="passos">
+        <li><b>Copie o prompt</b> lá embaixo e cole no ChatGPT, Claude, Gemini ou na IA que você usa.</li>
+        <li><b>Responda a entrevista.</b> A IA pergunta sobre vocês dois, sugere temas e monta a aventura com você.</li>
+        <li><b>Mande o documento final</b> que ela gerar para o organizador, junto com uma foto do seu rosto, se quiser.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="band" style="padding-top:0">
+    <div class="wrap">
+      <h2>O que cada noivo precisa mandar</h2>
+      <ul class="lista">
+        <li><b>Nome no jogo:</b> seu nome ou apelido, até 14 letras.</li>
+        <li><b>Nome da namorada</b> e como ela te chama.</li>
+        <li><b>Seu visual</b> para o boneco em pixel art: cabelo, barba, óculos, cor da pele, roupa marcante.</li>
+        <li><b>Foto do rosto</b> (opcional): de frente, com boa luz.</li>
+        <li><b>Tema da aventura:</b> uma cena curta inspirada em algo de vocês (uma viagem, o primeiro encontro, uma mania).</li>
+        <li><b>Roteiro:</b> de 6 a 12 passos com falas, 3 a 5 perguntas e uma fala final.</li>
+        <li><b>Luta no final?</b> Se sim, 3 a 5 desculpas suas que viram os ataques do noivo.</li>
+        <li><b>Prêmio sugerido</b> da vida real (opcional), para a equipe ganhar na festa.</li>
+        <li><b>Frases da noiva:</b> 3 a 5 frases que ela vive te falando. Elas vão para o botão que faz a noiva falar.</li>
+      </ul>
+      <p class="nota">As duas equipes passam por todos os noivos, então a outra equipe também vai responder sobre vocês. Errar não elimina: aparece sua reação, esperam 3 segundos e tentam de novo. E tudo aparece na TV para o grupo inteiro, então nada que ela não gostaria de ver num telão.</p>
+    </div>
+  </section>
+
+  <section class="band" style="padding-top:0">
+    <div class="wrap">
+      <h2>O que cabe na tela</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Tipo de passo</th><th>O que é</th><th>Limite</th></tr></thead>
+          <tbody>
+            <tr><td>Fala</td><td>Algo que o noivo diz</td><td>100 caracteres</td></tr>
+            <tr><td>Narração</td><td>Descreve a cena, sem nome</td><td>100 caracteres</td></tr>
+            <tr><td>Pergunta SIM/NÃO</td><td>Com a resposta certa</td><td>90 caracteres</td></tr>
+            <tr><td>Pergunta de alternativas</td><td>2 a 4 opções, uma certa</td><td>90 + 24 por opção</td></tr>
+            <tr><td>Reação</td><td>Se acertar e se errar (opcional)</td><td>90 caracteres</td></tr>
+            <tr><td>Luta</td><td>No máximo uma, de preferência no fim</td><td>3 a 5 desculpas</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" style="padding-top:0">
+    <div class="wrap">
+      <h2>O prompt para a sua IA</h2>
+      <div class="copiar"><button type="button" id="btn">Copiar o prompt</button><span id="ok" role="status"></span></div>
+<pre id="prompt">Você vai me ajudar a montar a minha "aventura" num videogame que estamos fazendo de surpresa para as nossas namoradas, no estilo Pokémon Gold/Silver (pixel art, caixinhas de diálogo).
+
+COMO O JOGO FUNCIONA
+- Duas equipes de noivas jogam ao mesmo tempo na TV, cada uma com um controle, num labirinto escuro.
+- Pelo caminho elas encontram os noivos. Cada noivo tem uma aventura curta: ele fala algumas coisas, faz perguntas e, se quiser, desafia a equipe para uma luta no final. Quando a equipe termina, ganha um prêmio e o noivo passa a seguir a noiva.
+- As DUAS equipes passam pela aventura de TODOS os noivos. A minha namorada vai estar em uma das equipes, e a outra equipe também vai responder sobre a gente. As perguntas devem divertir todo mundo, mas quem sabe as respostas de verdade é ela.
+- Se errarem uma pergunta, aparece uma reação minha, esperam 3 segundos e tentam de novo. Errar não elimina ninguém, só atrasa (e rende risada).
+- Tudo aparece na TV para o grupo inteiro: nada que ela não gostaria de ver num telão na frente das amigas.
+
+SEU PAPEL
+Seja um entrevistador animado e curioso. Faça as perguntas em blocos curtos (no máximo 3 de cada vez), espere as minhas respostas e puxe detalhes engraçados ou carinhosos. Use português do Brasil e tom leve. Não invente fatos sobre o nosso relacionamento: se faltar algo, pergunte.
+
+O QUE VOCÊ PRECISA DESCOBRIR
+1. Básico: meu nome ou apelido como vai aparecer no jogo (até 14 letras), o nome da minha namorada e como ela me chama.
+2. Meu visual, para desenharem meu boneco em pixel art: cabelo (cor, tamanho, liso ou cacheado, careca), barba, óculos, cor da pele, roupa ou acessório marcante. Pergunte também se vou mandar uma foto do rosto (de frente, com boa luz).
+3. A nossa história: como e onde nos conhecemos, primeiro encontro, primeiro beijo, viagens marcantes, piadas internas, apelidos, manias dela, manias minhas que ela reclama, comidas, músicas, séries, bichos de estimação, planos para o futuro.
+4. O tema da aventura: uma cena curta inspirada em algo nosso (ex.: "o noivo está perdido no aeroporto daquela viagem"). Sugira 3 temas a partir do que eu contar e me deixe escolher.
+5. Luta no final (sim ou não). Se sim, 3 a 5 "desculpas" que eu daria e que vão virar os ataques do noivo na luta (ex.: "Só mais uma partida!").
+6. Prêmio: o jogo já tem alguns prêmios próprios, mas posso sugerir um prêmio da vida real que a equipe ganha na festa (ex.: "um abraço do noivo"). É opcional.
+7. Frases da noiva: 3 a 5 frases que ela vive me falando (ex.: "Se eu for na cozinha e a louça não tiver lavada, tu vai panhar!"). Elas vão para um botão do controle que faz a noiva falar.
+
+REGRAS DA AVENTURA (o jogo só aceita assim)
+- De 6 a 12 passos no total, contando uma mini-história: começo (1 a 3 falas ou narrações), meio (3 a 5 perguntas, intercaladas com falas) e fim (luta opcional e uma fala final entregando o prêmio).
+- Tipos de passo:
+  • FALA: algo que eu digo. Até 100 caracteres.
+  • NARRAÇÃO: descreve a cena, sem nome. Até 100 caracteres.
+  • PERGUNTA SIM/NÃO: até 90 caracteres, com a resposta certa.
+  • PERGUNTA DE ALTERNATIVAS: até 90 caracteres, com 2 a 4 alternativas de até 24 caracteres cada, e qual é a certa.
+  • Em cada pergunta, opcionalmente: reação se acertar e reação se errar, até 90 caracteres cada, na minha voz.
+  • LUTA: só marca onde a luta começa. No máximo uma, de preferência perto do fim.
+- Toda pergunta precisa de uma resposta certa clara (nada de "depende"). Misture fáceis com uma ou duas difíceis.
+- Pelo menos uma pergunta de SIM/NÃO com uma pegadinha engraçada.
+- Sem palavrão pesado e sem expor nada íntimo.
+
+COMO TERMINAR
+Depois de juntar tudo, me mostre um rascunho da aventura e peça ajustes. Quando eu aprovar, gere o DOCUMENTO FINAL exatamente no modelo abaixo, dentro de um bloco de código, sem nada antes nem depois, para eu copiar e mandar para o organizador. Confira os limites de caracteres e encurte o que passar.
+
+=== AVENTURA DO NOIVO ===
+Nome no jogo:
+Namorada:
+Foto do rosto: (vou mandar / não vou mandar)
+Visual do boneco:
+Prêmio sugerido:
+Luta no final: (sim / não)
+Desculpas na luta:
+-
+Frases da noiva:
+-
+
+ROTEIRO
+1. NARRAÇÃO: ...
+2. FALA: ...
+3. PERGUNTA SIM/NÃO: ...
+   Certa: SIM
+   Se acertar: ...
+   Se errar: ...
+4. PERGUNTA ALTERNATIVAS: ...
+   A) ...  B) ...  C) ...  D) ...
+   Certa: B
+   Se acertar: ...
+   Se errar: ...
+5. LUTA
+6. FALA: ... (entregando o prêmio)
+=== FIM ===
+
+Comece se apresentando em uma frase e fazendo o primeiro bloco de perguntas.</pre>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+  const btn = document.getElementById('btn'), ok = document.getElementById('ok'), pre = document.getElementById('prompt');
+  const selecionar = () => { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+  btn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(pre.textContent);
+      ok.textContent = 'Copiado! Agora é só colar na sua IA.';
+    } catch (e) {
+      selecionar();
+      ok.textContent = 'Selecionei o texto: use o menu do celular para copiar.';
+    }
+  });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+// Coisas compartilhadas: tamanhos de tela, estilos de texto, caixas no estilo Game Boy Color.
+(function () {
+  // Modo solo (celular): uma noiva só, tela do tamanho de uma metade.
+  const SOLO = !!window.SOLO;
+  const HALF = 478;
+  const GAP = SOLO ? 0 : 4;
+  const W = SOLO ? HALF : 960, H = 540;
+  const ZOOM = 3;
+  const TILE = 16;
+
+  const FONT_TITLE = '"Press Start 2P"';
+  const FONT_TEXT = 'VT323';
+
+  function txt(scene, x, y, s, size, color, opts) {
+    const st = Object.assign({
+      fontFamily: size === 'title' || (opts && opts.pixel) ? FONT_TITLE : FONT_TEXT,
+      fontSize: (typeof size === 'number' ? size : 16) + 'px',
+      color: color || '#202030',
+      resolution: 2,
+    }, opts || {});
+    delete st.pixel;
+    return scene.add.text(x, y, s, st);
+  }
+
+  // Caixa branca com borda dupla, como os diálogos dos jogos de Game Boy Color.
+  function box(scene, x, y, w, h, fill) {
+    const g = scene.add.graphics();
+    g.fillStyle(0x202030, 1).fillRoundedRect(x, y, w, h, 8);
+    g.fillStyle(fill == null ? 0xf8f8f0 : fill, 1).fillRoundedRect(x + 3, y + 3, w - 6, h - 6, 6);
+    g.lineStyle(2, 0x6878a8, 1).strokeRoundedRect(x + 7, y + 7, w - 14, h - 14, 4);
+    return g;
+  }
+
+  function hexToInt(hex) { return parseInt(hex.replace('#', ''), 16); }
+
+  // Barra de vida (verde -> amarelo -> vermelho)
+  class Bar {
+    constructor(scene, x, y, w, label) {
+      this.scene = scene; this.x = x; this.y = y; this.w = w; this.value = 1;
+      this.g = scene.add.graphics();
+      this.label = txt(scene, x - 4, y - 8, label, 9, '#f0a020', { pixel: true, stroke: '#202030', strokeThickness: 3 }).setOrigin(1, 0);
+      this.draw();
+    }
+    draw() {
+      const { g, x, y, w } = this;
+      g.clear();
+      g.fillStyle(0x202030, 1).fillRoundedRect(x - 2, y - 4, w + 4, 10, 4);
+      g.fillStyle(0x505060, 1).fillRect(x, y - 2, w, 6);
+      const v = Math.max(0, this.value);
+      const color = v > 0.5 ? 0x40d060 : v > 0.2 ? 0xf0c020 : 0xe84050;
+      g.fillStyle(color, 1).fillRect(x, y - 2, Math.round(w * v), 6);
+    }
+    set(v, animate) {
+      if (!animate) { this.value = v; this.draw(); return Promise.resolve(); }
+      return new Promise((res) => {
+        this.scene.tweens.addCounter({
+          from: this.value, to: v, duration: 600,
+          onUpdate: (tw) => { this.value = tw.getValue(); this.draw(); },
+          onComplete: () => res(),
+        });
+      });
+    }
+    destroy() { this.g.destroy(); this.label.destroy(); }
+  }
+
+  function wait(scene, ms) { return new Promise((r) => scene.time.delayedCall(ms, r)); }
+
+  function fmtTime(ms) {
+    const s = Math.floor(ms / 1000);
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  // Aparência de um noivo: boneco no labirinto + retrato na aventura/luta.
+  // CONFIG.noivos[i].boneco: 'eu' (boneco personalizado) ou 1 a 6 (bonecos prontos).
+  function groomLook(scene, idx) {
+    const n = CONFIG.noivos[idx] || {};
+    const b = n.boneco;
+    let walkTex = 'noivos_mundo', base = (idx % 6) * 10, portrait = 'noivo_' + (idx % 4);
+    if (typeof b === 'number') { base = ((b - 1) % 6) * 10; portrait = 'noivo_' + ((b - 1) % 4); }
+    else if (b && scene.textures.exists('noivo_' + b + '_mundo')) { walkTex = 'noivo_' + b + '_mundo'; base = 0; portrait = 'noivo_' + b; }
+    let scale = 3.4;
+    if (scene.textures.exists(portrait)) scale = 3.4 * 32 / (scene.textures.get(portrait).getSourceImage().width || 32); // retratos maiores ficam do mesmo tamanho na tela
+    if (scene.textures.exists('noivoimg_' + idx)) { portrait = 'noivoimg_' + idx; scale = 2.3; }
+    return { walkTex, base, portrait, scale };
+  }
+
+  window.G = { SOLO, groomLook, W, H, GAP, HALF, ZOOM, TILE, FONT_TITLE, FONT_TEXT, txt, box, Bar, wait, fmtTime, hexToInt };
+})();
