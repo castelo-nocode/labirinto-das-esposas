@@ -7,7 +7,7 @@ marido({
   aventura: [
     { narrador: 'Uma amiga em comum resolveu juntar os dois. A Sachi chama o Matheus pra sair...' },
     'Sair? Comigo? Hmm... deve ser só papo de amiga. Vou deixar quieto.',
-    { pergunta: 'A Sachi chamou o Matheus pra sair. O que ele fez?', opcoes: ['Aceitou na hora', 'Não entendeu e ignorou', 'Mandou um áudio de 5 minutos', 'Fingiu que tava viajando'], certa: 2,
+    { pergunta: 'A Sachi chamou o Matheus pra sair. O que ele fez?', opcoes: ['Aceitou na hora', 'Não entendeu e ignorou', 'Mandou um áudio de 5 min', 'Fingiu que tava viajando'], certa: 2,
       acertou: 'Eu não tinha entendido que era um convite, juro!', errou: 'Quem dera! Eu nem percebi o convite. Tenta de novo.' },
     { narrador: 'Depois de tudo, saem pra tomar um vinho na rua. Não deu muito certo...' },
     { pergunta: 'Depois do vinho, o Matheus achou que ia rolar de novo?', certa: 2,
@@ -15,7 +15,7 @@ marido({
     { narrador: 'A Sachi estava cuidando do apartamento da Helena. O Matheus foi até lá... e cozinhou.' },
     { pergunta: 'Quem teve a iniciativa do primeiro beijo?', opcoes: ['O Matheus', 'A Sachi', 'A Helena empurrou', 'Ninguém, foi no susto'], certa: 2,
       acertou: 'Foi ela! Aí veio a pandemia e a gente nunca mais se largou.', errou: 'Eu?! Não, não. Foi a Sachi! Tenta de novo.' },
-    { pergunta: 'Qual é o dia perfeito do Matheus?', opcoes: ['Maratona de série', 'Praia, sol, comer bem e uma dormidinha', 'Acordar às 5h pra correr', 'Shopping no domingo'], certa: 2,
+    { pergunta: 'Qual é o dia perfeito do Matheus?', opcoes: ['Maratona de série', 'Praia, sol e dormidinha', 'Acordar às 5h e correr', 'Shopping no domingo'], certa: 2,
       acertou: 'Isso! E se tiver vento em Cumbuco, um kite!', errou: 'Que isso! Pensa em sol, areia e soneca.' },
     { pergunta: 'Qual o apelido carinhoso do Matheus?', opcoes: ['Mozão', 'Xangô', 'Teteu', 'Bebê'], certa: 2,
       acertou: 'Xangô! Só ela me chama assim.', errou: 'Não é esse... dica: tem força de orixá.' },
