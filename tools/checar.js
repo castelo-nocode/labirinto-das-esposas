@@ -39,6 +39,9 @@ const { CONFIG } = ctx.window;
 if (!CONFIG) { console.log('✗ config.js não carregou'); process.exit(1); }
 
 const asset = (f) => fs.existsSync(path.join(ROOT, 'assets', f));
+// o que cabe na tela (mesmos limites do roteiro): passar disso corta o texto na caixa
+const LIMITE = { nome: 14, fala: 100, pergunta: 90, opcao: 24, reacao: 90, frase: 90 };
+const len = (s) => [...String(s || '')].length;
 const names = new Map();
 const PREMIOS = ['tocha', 'picareta', 'bussola'];
 for (const n of CONFIG.noivos) {
@@ -47,6 +50,7 @@ for (const n of CONFIG.noivos) {
   const key = n.nome.trim().toLowerCase();
   if (names.has(key)) bad(who, `o nome "${n.nome}" já é usado em ${names.get(key)}`);
   names.set(key, n.__arquivo);
+  if (len(n.nome) > LIMITE.nome) bad(who, `nome com ${len(n.nome)} letras (máximo ${LIMITE.nome})`);
   if (n.time != null && ![1, 2].includes(Number(n.time))) bad(who, `time: ${JSON.stringify(n.time)} — use 1, 2 ou apague a linha (= os dois times)`);
   if (typeof n.boneco === 'string' && n.boneco && !asset(`noivo_${n.boneco}_mundo.png`)) bad(who, `boneco: '${n.boneco}' não tem desenho (falta assets/noivo_${n.boneco}_mundo.png). Use um número de 1 a 6 enquanto o desenho não fica pronto`);
   if (typeof n.boneco === 'number' && (n.boneco < 1 || n.boneco > 6)) bad(who, `boneco: ${n.boneco} — os bonecos prontos vão de 1 a 6`);
@@ -56,12 +60,17 @@ for (const n of CONFIG.noivos) {
   if (!Array.isArray(n.aventura) || !n.aventura.length) bad(who, 'a aventura está vazia');
   (n.aventura || []).forEach((st, i) => {
     const at = `passo ${i + 1} da aventura`;
-    if (typeof st === 'string') { if (!st.trim()) bad(who, `${at}: texto vazio`); return; }
+    const longo = (s, max, o) => { if (len(s) > max) bad(who, `${at}: ${o} com ${len(s)} letras (máximo ${max}): "${String(s).slice(0, 40)}..."`); };
+    if (typeof st === 'string') { if (!st.trim()) bad(who, `${at}: texto vazio`); longo(st, LIMITE.fala, 'fala'); return; }
     if (!st || typeof st !== 'object') { bad(who, `${at}: não entendi este passo`); return; }
     if (st.luta) return;
-    if (st.narrador != null) { if (!String(st.narrador).trim()) bad(who, `${at}: narração vazia`); return; }
+    if (st.narrador != null) { if (!String(st.narrador).trim()) bad(who, `${at}: narração vazia`); longo(st.narrador, LIMITE.fala, 'narração'); return; }
     if (st.pergunta) {
       const opts = st.opcoes || ['SIM', 'NÃO'];
+      longo(st.pergunta, LIMITE.pergunta, 'pergunta');
+      (st.opcoes || []).forEach((o) => longo(o, LIMITE.opcao, 'alternativa'));
+      longo(st.acertou, LIMITE.reacao, 'reação de acerto');
+      longo(st.errou, LIMITE.reacao, 'reação de erro');
       if (st.opcoes && (!Array.isArray(st.opcoes) || st.opcoes.length < 2 || st.opcoes.length > 4)) bad(who, `${at}: "opcoes" precisa ter de 2 a 4 alternativas`);
       if (!Number.isInteger(st.certa) || st.certa < 1 || st.certa > opts.length) {
         bad(who, `${at} ("${st.pergunta.slice(0, 40)}"): certa: ${JSON.stringify(st.certa)} — tem que ser um número de 1 a ${opts.length}` + (st.opcoes ? '' : ' (1 = SIM, 2 = NÃO)'));
@@ -70,6 +79,7 @@ for (const n of CONFIG.noivos) {
     }
     bad(who, `${at}: não é fala, narrador, pergunta nem luta (${JSON.stringify(st).slice(0, 60)})`);
   });
+  for (const f of n.frasesDaEsposa || []) if (len(f) > LIMITE.frase) bad(who, `frase da esposa com ${len(f)} letras (máximo ${LIMITE.frase}): "${f.slice(0, 40)}..."`);
   if (n.obstaculo) {
     const o = n.obstaculo;
     if (!o.imagem || !asset(o.imagem + '.png')) bad(who, `obstáculo: imagem '${o.imagem}' não existe em assets/ (use 'louca' ou 'toalha', ou rode o desenho novo)`);

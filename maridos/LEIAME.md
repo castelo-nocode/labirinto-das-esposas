@@ -9,6 +9,10 @@ coloca o próprio nome e escreve a jornada.
 
 ## Como escrever
 
+O jeito mais fácil: na sua worktree, abra o Claude Code e peça "quero montar a minha jornada" (ou
+digite `/config-marido`). Ele entrevista você, escreve o seu arquivo, confere e abre o teste.
+Quem preferir escrever à mão segue o modelo abaixo.
+
 ```js
 marido({
   nome: 'Bruno',
@@ -18,6 +22,7 @@ marido({
   premio: 'tocha',      // 'tocha', 'picareta', 'bussola' ou um texto ("Um shot de tequila!")
   premioReal: '',       // opcional: um prêmio extra, da vida real
   desculpas: ['Esqueci!'], // opcional: as "desculpas" que ele usa como ataque na luta
+  frasesDaEsposa: ['Amor, abre um vinho!'], // opcional: frases que a esposa vive falando (botão de falar)
   aventura: [
     'texto',                                        // o marido fala
     { narrador: 'texto' },                          // narração
