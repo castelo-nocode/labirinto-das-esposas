@@ -8,6 +8,8 @@ seguindo a noiva, o altar abre. O primeiro time a chegar lá vence, e então rol
 
 Tem também uma versão de celular, com uma noiva só e controles na tela.
 
+**Jogue online:** https://mateussoutolima.github.io/labirinto-das-esposas/
+
 ## Como jogar
 
 Primeiro gere os arquivos jogáveis com `python3 tools/build.py` (a pasta `dist/` fica fora do git).
@@ -38,7 +40,8 @@ caminho, como uma louça suja ou uma toalha molhada, que só sai da frente com o
 
 ## Como personalizar
 
-Cada marido escreve a sua jornada num arquivo só dele, em `maridos/` (veja `maridos/LEIAME.md`:
+Cada marido escreve a sua jornada num arquivo só dele, em `maridos/`, de preferência com a skill
+`/config-marido` do Claude Code, que entrevista e escreve o arquivo (veja `maridos/LEIAME.md`:
 como escrever, como testar com `index.html?testar=Nome` e como trabalhar cada um na sua worktree).
 O resto fica em `config.js`: os times, os magos e as perguntas, as frases da noiva, as regras e os
 créditos.
