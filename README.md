@@ -8,6 +8,8 @@ seguindo a noiva, o altar abre. O primeiro time a chegar lá vence, e então rol
 
 Tem também uma versão de celular, com uma noiva só e controles na tela.
 
+**Jogue online:** https://mateussoutolima.github.io/labirinto-das-esposas/
+
 ## Como jogar
 
 Primeiro gere os arquivos jogáveis com `python3 tools/build.py` (a pasta `dist/` fica fora do git).
