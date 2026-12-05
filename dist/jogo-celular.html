@@ -1204,7 +1204,7 @@ window.CONFIG = {
     }
 
     setDisco(on) {
-      this.tweens.add({ targets: this.dark, alpha: on ? 0.45 : 1, duration: 600 });
+      // a escuridão continua igual: as luzes da festa só colorem, não revelam o mapa
       if (on) return;
       this.faceSprite(this.player, this.facing, this.team * 10);
       for (const g of this.grooms) if (!g.done) this.faceSprite(g.sprite, g.facing, g.base);
@@ -2231,7 +2231,9 @@ window.CONFIG = {
       const inp = document.createElement('input');
       inp.type = 'file';
       inp.accept = 'audio/*,.mp3,.m4a,.wav';
-      inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) this.choose(k, f).then(() => done && done()); };
+      inp.style.cssText = 'position:fixed;left:-9999px;opacity:0';
+      document.body.appendChild(inp); // alguns navegadores só abrem a janela se o campo estiver na página
+      inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) this.choose(k, f).then(() => done && done()); };
       inp.click();
     },
     has(k) { return !!this.custom[k]; },

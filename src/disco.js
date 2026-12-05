@@ -44,7 +44,9 @@
       const inp = document.createElement('input');
       inp.type = 'file';
       inp.accept = 'audio/*,.mp3,.m4a,.wav';
-      inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) this.choose(k, f).then(() => done && done()); };
+      inp.style.cssText = 'position:fixed;left:-9999px;opacity:0';
+      document.body.appendChild(inp); // alguns navegadores só abrem a janela se o campo estiver na página
+      inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) this.choose(k, f).then(() => done && done()); };
       inp.click();
     },
     has(k) { return !!this.custom[k]; },

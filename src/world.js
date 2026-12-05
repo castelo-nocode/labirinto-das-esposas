@@ -90,7 +90,7 @@
     }
 
     setDisco(on) {
-      this.tweens.add({ targets: this.dark, alpha: on ? 0.45 : 1, duration: 600 });
+      // a escuridão continua igual: as luzes da festa só colorem, não revelam o mapa
       if (on) return;
       this.faceSprite(this.player, this.facing, this.team * 10);
       for (const g of this.grooms) if (!g.done) this.faceSprite(g.sprite, g.facing, g.base);
