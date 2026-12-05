@@ -213,7 +213,7 @@
       this.state.inBattle = true;
       Music.refresh(this);
       const groom = CONFIG.noivos[groomIdx];
-      const brideName = 'NOIVA';
+      const brideName = 'ESPOSA';
 
       // transição: piscadas + listras
       const flash = this.add.rectangle(HALF / 2, H / 2, HALF, H, 0x000000).setDepth(70).setAlpha(0);
@@ -265,17 +265,17 @@
       let gHp = 100, bHp = 100;
       const setB = async (v) => { bHp = Math.max(0, v); bNum.setText(Math.round(bHp) + '/100'); await bBar.set(bHp / 100, true); };
 
-      await this.type(inAdventure ? `${groom.nome} quer ser convencido! Canse ele e jogue a ALIANÇA!` : `Um noivo selvagem apareceu! É ${groom.nome}!`);
+      await this.type(inAdventure ? `${groom.nome} quer ser convencido! Canse ele e jogue a ALIANÇA!` : `Um marido selvagem apareceu! É ${groom.nome}!`);
       let result = null; // 'captured' | 'fled' | 'lost'
       const groomTurn = async () => {
-        const atk = Phaser.Utils.Array.GetRandom(CONFIG.ataquesDosNoivos);
+        const atk = Phaser.Utils.Array.GetRandom((groom.desculpas && groom.desculpas.length) ? groom.desculpas : CONFIG.ataquesDosNoivos);
         await this.type(`${groom.nome} usou "${atk}"`, 500);
         sfx(this, 'sfx_golpe', 0.5);
         this.tweens.add({ targets: gs, x: gs.x - 20, duration: 90, yoyo: true });
         await this.blink(brideImg);
         await setB(bHp - Phaser.Math.Between(9, 20));
         if (bHp <= 0) {
-          await this.type('A noiva perdeu a paciência!');
+          await this.type('A esposa perdeu a paciência!');
           if (inAdventure) {
             await this.type('Respira fundo... conta até dez... e tenta de novo!');
             await setB(100);
@@ -324,7 +324,7 @@
         } else {
           this.closeMenuBox();
           sfx(this, 'sfx_fuga', 0.6);
-          await this.type('A noiva deixou ele pensar um pouco... e saiu de fininho.');
+          await this.type('A esposa deixou ele pensar um pouco... e saiu de fininho.');
           result = 'fled';
         }
       }
@@ -335,9 +335,9 @@
         const need = CONFIG.regras.noivosParaSair;
         if (need && this.state.captured.length === need) {
           this.world.refreshExit();
-          await this.type('Vocês têm noivos suficientes! O ALTAR (saída) se abriu!');
+          await this.type('Vocês têm maridos suficientes! A SAÍDA do templo se abriu!');
         } else if (need && this.state.captured.length < need) {
-          await this.type(`Faltam ${need - this.state.captured.length} noivo(s) para abrir o altar.`);
+          await this.type(`Faltam ${need - this.state.captured.length} marido(s) para abrir a saída.`);
         }
       }
 
@@ -421,7 +421,7 @@
     async battleMenu(noFlee) {
       const tb = this.textBox();
       tb.arrow.setVisible(false);
-      tb.t.setText('O que a\nnoiva vai\nfazer?');
+      tb.t.setText('O que a\nesposa vai\nfazer?');
       const c = this.menuBox(226, BOX_Y, HALF - 226, BOX_H);
       const opts = (noFlee ? ['LUTAR', 'ALIANÇA'] : ['LUTAR', 'ALIANÇA', 'FUGIR']).map((s, i) => {
         const t = txt(this, 266, BOX_Y + 26 + i * 34, s, 14, '#202030', { pixel: true });
@@ -450,7 +450,7 @@
       const item = ITEM_NAMES[wiz.recompensa] || wiz.recompensa.toUpperCase();
       const st = this.state;
       if (st.wizardsDone.has(wiz.idx)) {
-        await this.say([`${wiz.nome}: Já te dei minha ${item}. Agora corre que o altar te espera!`], true);
+        await this.say([`${wiz.nome}: Já te dei minha ${item}. Agora corre que a saída te espera!`], true);
         this.mode = 'explore';
         return;
       }
@@ -498,7 +498,7 @@
       if (right) {
         sfx(this, 'sfx_magia', 0.8);
         st.wizardsDone.add(wiz.idx);
-        await this.say(['ACERTOU! Muito bem, noiva!'], true);
+        await this.say(['ACERTOU! Muito bem, esposa!'], true);
         await this.giveItem(wiz.recompensa);
       } else {
         this.cooldowns[wiz.idx] = this.time.now + CONFIG.regras.esperaAoErrar * 1000;
@@ -525,7 +525,7 @@
       } else if (kind === 'bussola') {
         this.state.compass = true;
         this.refreshHud();
-        await this.say(['Vocês ganharam a BÚSSOLA! A seta no canto aponta para o próximo noivo (ou para o altar).'], true);
+        await this.say(['Vocês ganharam a BÚSSOLA! A seta no canto aponta para o próximo marido (ou para a saída).'], true);
       } else if (kind) {
         this.state.prizes.push(kind);
         await this.say(['PRÊMIO: ' + kind], true);
@@ -572,7 +572,7 @@
       const groom = CONFIG.noivos[groomIdx];
       const steps = groom.aventura || [];
       let card = this.portrait(groomIdx);
-      const cheers = ['Isso aí!', 'Acertou!', 'Muito bem!', 'Essa noiva conhece o noivo!'];
+      const cheers = ['Isso aí!', 'Acertou!', 'Muito bem!', 'Essa esposa conhece o marido!'];
       for (const step of steps) {
         if (typeof step === 'string') { await this.type(`${groom.nome}: ${step}`); continue; }
         if (step.narrador) { await this.type(step.narrador); continue; }
@@ -606,10 +606,11 @@
       this.state.captured.push(groomIdx);
       this.refreshHud();
       await this.giveItem(groom.premio);
+      if (groom.premioReal) await this.giveItem(groom.premioReal);
       const need = needGrooms();
-      const lines = [`${groom.nome} agora segue a noiva!`];
-      if (this.state.captured.length === need) lines.push('Todos os noivos estão com vocês! O ALTAR (saída) se abriu!');
-      else lines.push(`Faltam ${need - this.state.captured.length} noivo(s) para abrir o altar.`);
+      const lines = [`${groom.nome} agora segue a esposa!`];
+      if (this.state.captured.length === need) lines.push('Todos os maridos estão com vocês! A SAÍDA do templo se abriu!');
+      else lines.push(`Faltam ${need - this.state.captured.length} marido(s) para abrir a saída.`);
       await this.say(lines, true);
       this.mode = 'explore';
       return true;

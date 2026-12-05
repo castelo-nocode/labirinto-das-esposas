@@ -57,43 +57,56 @@ def walker():
 
 
 def portrait():
-    im = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    """Retrato 48x48: rosto fino e comprido, cabelo escuro cacheado curto, barba curta, sorrisão, de terno."""
+    S2 = (238, 188, 152, 255)
+    im = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.polygon([(3, 31), (7, 23), (24, 23), (28, 31)], fill=TUX)
-    d.line([(8, 24), (6, 30)], fill=(70, 70, 96, 255))
-    d.line([(23, 24), (25, 30)], fill=(70, 70, 96, 255))
-    d.polygon([(13, 23), (18, 23), (16, 31), (15, 31)], fill=WHITE)
-    d.rectangle([13, 19, 18, 23], fill=SKIN)
-    d.rectangle([13, 23, 18, 24], fill=(200, 40, 60, 255))
-    d.point([(9, 26), (10, 26), (9, 27)], fill=WHITE)
-    d.point([(10, 27)], fill=(240, 120, 160, 255))
-    # cabeça (rosto mais largo)
-    d.ellipse([8, 6, 23, 23], fill=SKIN)
-    d.rectangle([6, 12, 7, 16], fill=SKIN_D)
-    d.rectangle([24, 12, 25, 16], fill=SKIN_D)
-    # barba curta em U (costeletas até o queixo)
-    d.polygon([(8, 13), (8, 18), (11, 22), (14, 24), (17, 24), (20, 22), (23, 18), (23, 13), (21, 17), (10, 17)], fill=BEARD)
-    d.line([(11, 17), (20, 17)], fill=BEARD)  # bigode
-    # sorrisão: fileira de dentes brancos
-    d.rectangle([11, 18, 20, 21], fill=(110, 36, 40, 255))
-    d.rectangle([12, 18, 19, 19], fill=WHITE)
-    d.line([(13, 21), (18, 21)], fill=(170, 80, 80, 255))
-    # olhos castanhos sorrindo + sobrancelhas grossas
-    d.line([(10, 11), (13, 11)], fill=HAIR)
-    d.line([(18, 11), (21, 11)], fill=HAIR)
-    d.rectangle([11, 13, 12, 14], fill=(70, 36, 24, 255))
-    d.rectangle([19, 13, 20, 14], fill=(70, 36, 24, 255))
-    d.point([(11, 13), (19, 13)], fill=(255, 255, 255, 255))
-    d.point([(10, 15), (21, 15)], fill=(214, 130, 110, 255))
-    # cabelo cacheado e bagunçado (baixo, cheio nas laterais)
-    d.ellipse([7, 3, 24, 11], fill=HAIR)
-    for (cx, cy, r) in [(9, 4, 1), (12, 3, 1), (15, 2, 1), (18, 3, 1), (21, 3, 1), (23, 5, 1), (7, 7, 1), (24, 8, 1), (6, 10, 1), (25, 11, 1)]:
-        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=HAIR)
-    d.rectangle([7, 7, 8, 12], fill=HAIR)
-    d.rectangle([23, 7, 24, 12], fill=HAIR)
-    for (x, y) in [(11, 5), (15, 4), (19, 5), (9, 7), (22, 7), (17, 6), (13, 7)]:
+    # terno, camisa branca e gravata borboleta
+    d.ellipse([2, 37, 45, 64], fill=TUX)
+    d.polygon([(19, 38), (28, 38), (24, 48)], fill=WHITE)
+    d.line([(18, 39), (14, 47)], fill=(70, 70, 96, 255))
+    d.line([(29, 39), (33, 47)], fill=(70, 70, 96, 255))
+    d.polygon([(20, 39), (23, 40), (20, 42)], fill=(200, 40, 60, 255))
+    d.polygon([(27, 39), (24, 40), (27, 42)], fill=(200, 40, 60, 255))
+    d.point([(9, 43), (10, 43), (9, 44)], fill=WHITE)
+    d.point([(10, 44)], fill=(240, 120, 160, 255))
+    # pescoço
+    d.rectangle([19, 31, 28, 39], fill=SKIN_D)
+    # orelhas
+    d.ellipse([11, 20, 14, 27], fill=SKIN)
+    d.ellipse([33, 20, 36, 27], fill=SKIN)
+    d.point([(12, 23), (35, 23)], fill=SKIN_D)
+    # cabelo cacheado curto: base + cachinhos em volta
+    d.ellipse([12, 4, 35, 21], fill=HAIR)
+    for (cx, cy) in [(14, 6), (18, 4), (22, 3), (26, 3), (30, 4), (33, 7), (12, 10), (35, 11), (12, 15), (35, 16)]:
+        d.ellipse([cx - 2, cy - 2, cx + 2, cy + 2], fill=HAIR)
+    # rosto fino
+    d.ellipse([14, 10, 33, 39], fill=SKIN)
+    d.rectangle([14, 15, 33, 27], fill=SKIN)
+    d.polygon([(14, 15), (16, 11), (21, 9), (24, 11), (28, 9), (32, 11), (34, 15), (33, 17), (30, 13), (24, 13), (18, 13), (15, 17)], fill=HAIR)
+    for (x, y) in [(16, 6), (20, 5), (25, 5), (29, 6), (14, 11), (33, 11), (19, 9), (27, 9)]:
         d.point([(x, y)], fill=HAIR_HI)
-    d.point([(14, 10), (15, 10), (15, 11), (19, 10)], fill=HAIR)  # cachinhos na testa
+    d.point([(20, 14), (21, 15), (26, 14)], fill=HAIR)  # cachinhos na testa
+    # sobrancelhas grossas
+    d.line([(16, 17), (19, 16), (22, 17)], fill=HAIR, width=2)
+    d.line([(25, 17), (28, 16), (31, 17)], fill=HAIR, width=2)
+    # olhos castanhos sorrindo
+    for cx in (17, 27):
+        d.rectangle([cx, 20, cx + 3, 21], fill=(250, 246, 240, 255))
+        d.rectangle([cx + 1, 20, cx + 2, 21], fill=(70, 40, 24, 255))
+        d.point([(cx + 1, 20)], fill=(255, 255, 255, 255))
+        d.line([(cx, 22), (cx + 3, 22)], fill=SKIN_D)
+    # nariz
+    d.line([(23, 22), (22, 26)], fill=SKIN_D)
+    d.line([(21, 27), (25, 27)], fill=SKIN_D)
+    d.point([(24, 24)], fill=S2)
+    # barba curta em todo o queixo
+    d.polygon([(14, 23), (15, 30), (18, 35), (21, 38), (24, 39), (27, 38), (30, 35), (33, 30), (33, 23), (32, 28), (29, 30), (24, 29), (18, 30), (15, 28)], fill=BEARD)
+    d.line([(18, 28), (29, 28)], fill=BEARD)  # bigode
+    # sorrisão com dentes
+    d.chord([18, 26, 29, 35], 0, 180, fill=(110, 36, 40, 255))
+    d.rectangle([19, 30, 28, 31], fill=WHITE)
+    d.line([(21, 33), (26, 33)], fill=(176, 70, 76, 255))
     return M.outline(im)
 
 

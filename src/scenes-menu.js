@@ -81,9 +81,10 @@
       this.load.spritesheet('noivos_mundo', A('noivos_mundo.png'), { frameWidth: 16, frameHeight: 16 });
       this.load.spritesheet('noivo_eu_mundo', A('noivo_eu_mundo.png'), { frameWidth: 16, frameHeight: 16 });
       this.load.spritesheet('noivo_ogro_mundo', A('noivo_ogro_mundo.png'), { frameWidth: 16, frameHeight: 16 });
+      this.load.spritesheet('noivo_bruno_mundo', A('noivo_bruno_mundo.png'), { frameWidth: 16, frameHeight: 16 });
       this.load.spritesheet('tiles', A('tiles.png'), { frameWidth: 16, frameHeight: 16 });
       this.load.image('tileset', A('tiles.png'));
-      for (const n of ['noivo_eu', 'noivo_ogro', 'bussola', 'seta', 'exclamacao', 'alianca', 'tocha', 'picareta', 'coracao', 'noiva_costas_0', 'noiva_costas_1', 'noivo_0', 'noivo_1', 'noivo_2', 'noivo_3']) this.load.image(n, A(n + '.png'));
+      for (const n of ['noivo_eu', 'noivo_ogro', 'noivo_bruno', 'bussola', 'seta', 'exclamacao', 'alianca', 'tocha', 'picareta', 'coracao', 'noiva_costas_0', 'noiva_costas_1', 'noivo_0', 'noivo_1', 'noivo_2', 'noivo_3']) this.load.image(n, A(n + '.png'));
       for (const n of ['musica_titulo', 'musica_labirinto', 'musica_batalha', 'jingle_encontro', 'musica_festa', 'sfx_golpe', 'sfx_passo', 'sfx_magia', 'sfx_fuga']) this.load.audio(n, A(n + '.mp3'));
       CONFIG.noivos.forEach((n, i) => { if (n.foto) this.load.image('foto_' + i, window.PHOTO ? window.PHOTO(n.foto) : n.foto); });
       this.load.on('loaderror', (f) => console.warn('Não carregou:', f.key, f.url && String(f.url).slice(0, 80)));
@@ -145,7 +146,7 @@
       }
       if (G.SOLO) { this.createSolo(); return; }
       txt(this, W / 2, 110, CONFIG.titulo.toUpperCase(), 30, '#ffd6e6', { pixel: true, stroke: '#702040', strokeThickness: 8, align: 'center', wordWrap: { width: 900 } }).setOrigin(0.5);
-      txt(this, W / 2, 170, 'Capture os noivos, ache a saída!', 30, '#ffffff').setOrigin(0.5);
+      txt(this, W / 2, 170, 'Resgate os maridos, ache a saída!', 30, '#ffffff').setOrigin(0.5);
 
       this.brides = CONFIG.times.map((t, i) => {
         const x = i === 0 ? W * 0.27 : W * 0.73;
@@ -208,7 +209,7 @@
     }
     createSolo() {
       txt(this, W / 2, 92, CONFIG.titulo.toUpperCase(), 24, '#ffd6e6', { pixel: true, stroke: '#702040', strokeThickness: 7, align: 'center', wordWrap: { width: W - 40 }, lineSpacing: 10 }).setOrigin(0.5);
-      txt(this, W / 2, 168, 'Encontre os noivos e chegue ao altar!', 28, '#ffffff', { align: 'center', wordWrap: { width: W - 40 } }).setOrigin(0.5);
+      txt(this, W / 2, 168, 'Encontre os maridos e escapem do templo!', 28, '#ffffff', { align: 'center', wordWrap: { width: W - 40 } }).setOrigin(0.5);
       this.add.sprite(W / 2 - 50, 262, 'noivas', 0).setScale(6).play('b0_down');
       this.add.image(W / 2 + 60, 270, 'alianca').setScale(4.5);
       const help = [['Direcional', 'anda'], ['A', 'fala e confirma'], ['B', 'volta']];
@@ -263,7 +264,7 @@
         const time = st.finishedAt ? G.fmtTime(st.finishedAt - Match.startAt) : 'ainda no labirinto';
         const names = st.captured.map((i) => CONFIG.noivos[i].nome).join(', ') || 'nenhum';
         const prizes = st.prizes.length ? '\nPrêmios: ' + st.prizes.join(' / ') : '';
-        txt(this, x, 300, 'Tempo: ' + time + '\nNoivos conquistados: ' + st.captured.length + '\n' + names + prizes, 28, '#ffffff', { align: 'center', wordWrap: { width: 420 } }).setOrigin(0.5, 0);
+        txt(this, x, 300, 'Tempo: ' + time + '\nMaridos resgatados: ' + st.captured.length + '\n' + names + prizes, 28, '#ffffff', { align: 'center', wordWrap: { width: 420 } }).setOrigin(0.5, 0);
       });
       const t = txt(this, W / 2, 500, 'Aperte A para ver os créditos', 30, '#fff27a').setOrigin(0.5);
       this.tweens.add({ targets: t, alpha: 0.2, duration: 600, yoyo: true, repeat: -1 });
@@ -274,11 +275,11 @@
     }
     createSolo() {
       const st = Match.teams[0];
-      txt(this, W / 2, 70, 'VOCÊ CHEGOU\nAO ALTAR!', 26, '#ff8fb8', { pixel: true, stroke: '#000', strokeThickness: 8, align: 'center', lineSpacing: 12 }).setOrigin(0.5);
+      txt(this, W / 2, 70, 'VOCÊ ESCAPOU\nDO TEMPLO!', 26, '#ff8fb8', { pixel: true, stroke: '#000', strokeThickness: 8, align: 'center', lineSpacing: 12 }).setOrigin(0.5);
       this.add.sprite(W / 2, 175, 'noivas', 0).setScale(6).play('b0_down');
       const names = st.captured.map((i) => CONFIG.noivos[i].nome).join(', ') || 'nenhum';
       const prizes = st.prizes.length ? '\nPrêmios: ' + st.prizes.join(' / ') : '';
-      txt(this, W / 2, 250, 'Tempo: ' + G.fmtTime(st.finishedAt - Match.startAt) + '\nNoivos conquistados: ' + st.captured.length + '\n' + names + prizes, 30, '#ffffff', { align: 'center', wordWrap: { width: W - 40 } }).setOrigin(0.5, 0);
+      txt(this, W / 2, 250, 'Tempo: ' + G.fmtTime(st.finishedAt - Match.startAt) + '\nMaridos resgatados: ' + st.captured.length + '\n' + names + prizes, 30, '#ffffff', { align: 'center', wordWrap: { width: W - 40 } }).setOrigin(0.5, 0);
       const t = txt(this, W / 2, 495, 'Toque em A para ver os créditos', 30, '#fff27a').setOrigin(0.5);
       this.tweens.add({ targets: t, alpha: 0.2, duration: 600, yoyo: true, repeat: -1 });
       this.ready = this.time.now + 2500;
@@ -306,10 +307,10 @@
       label('ESTRELANDO');
       (G.SOLO ? [0] : [0, 1]).forEach((t) => {
         put(this.add.sprite(cx, 0, 'noivas', t * 10).setScale(4).setOrigin(0.5, 0).play(`b${t}_down`), 72);
-        big(G.SOLO ? (CONFIG.nomeDaNoiva || 'A noiva') : 'As noivas do ' + CONFIG.times[t].nome, CONFIG.times[t].cor, 14, 60);
+        big(G.SOLO ? (CONFIG.nomeDaNoiva || 'A esposa') : 'As esposas do ' + CONFIG.times[t].nome, CONFIG.times[t].cor, 14, 60);
       });
       y += 20;
-      label('E OS NOIVOS');
+      label('E OS MARIDOS');
       CONFIG.noivos.forEach((n, i) => {
         const look = G.groomLook(this, i);
         put(this.add.image(cx, 0, look.portrait).setScale(look.scale * 0.8).setOrigin(0.5, 0), 98);

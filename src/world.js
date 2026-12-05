@@ -290,7 +290,7 @@
         else await this.ui.say(['Uma pedra enorme bloqueia o caminho.', 'Com uma PICARETA dava pra quebrar...']);
       } else if (t === T.EXIT) {
         const need = needGrooms();
-        await this.ui.say([`O ALTAR está trancado!`, `Ele só abre quando ${need} noivos estiverem com vocês. Agora são ${this.state.captured.length}.`]);
+        await this.ui.say([`A SAÍDA está trancada!`, `Ela só abre quando ${need} maridos estiverem com vocês. Agora são ${this.state.captured.length}.`]);
       }
     }
 

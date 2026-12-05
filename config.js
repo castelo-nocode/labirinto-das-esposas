@@ -3,8 +3,8 @@
 //  Mude só o que está entre aspas ou os números. Salve e recarregue.
 // =====================================================================
 window.CONFIG = {
-  titulo: 'O Labirinto das Noivas',
-  nomeDaNoiva: 'Noiva', // nome que aparece na versão de celular (uma noiva só)
+  titulo: 'O Labirinto das Esposas',
+  nomeDaNoiva: 'Esposa', // nome que aparece na versão de celular (uma esposa só)
 
   times: [
     { nome: 'Time Rosa', cor: '#ff6f9c' }, // lado esquerdo da tela
@@ -12,9 +12,9 @@ window.CONFIG = {
   ],
 
   // ---------------------------------------------------------------------
-  //  NOIVOS — cada um fica parado no caminho do labirinto, na ordem abaixo.
-  //  Quando a noiva chega perto, começa a AVENTURA dele. No fim, o time ganha
-  //  o PRÊMIO e o noivo passa a seguir a noiva.
+  //  MARIDOS — cada um fica parado no caminho do labirinto, na ordem abaixo.
+  //  Quando a esposa chega perto, começa a AVENTURA dele. No fim, o time ganha
+  //  o PRÊMIO e o marido passa a seguir a esposa.
   //
   //  boneco:  'eu' = boneco personalizado; 'ogro' = o Shrek; ou 1 a 6 = bonecos prontos.
   //  foto:    caminho de uma imagem (ex.: 'fotos/rafael.jpg'). Se tiver, aparece no lugar do retrato.
@@ -22,7 +22,7 @@ window.CONFIG = {
   //           'bussola' (seta para o próximo objetivo) ou qualquer texto,
   //           que vira um prêmio "da vida real" (ex.: 'Um shot de tequila!').
   //  aventura: lista de passos, na ordem:
-  //     'texto'                                  -> o noivo fala
+  //     'texto'                                  -> o marido fala
   //     { narrador: 'texto' }                    -> narração (sem nome)
   //     { pergunta: '...', certa: 1 }            -> SIM (1) ou NÃO (2)
   //     { pergunta: '...', opcoes: [...], certa: 3 } -> alternativas (até 4)
@@ -41,50 +41,64 @@ window.CONFIG = {
       ],
     },
     {
+      nome: 'Bruno', boneco: 'bruno', foto: '', premio: 'tocha', premioReal: 'Uma dança com o Bruno!',
+      // desculpas que ele usa como "ataque" na luta (se não tiver, usa a lista geral lá embaixo)
+      desculpas: ['Eu esqueci!', 'Comecei outra coisa...', 'É o TDAH!', 'Já ia lavar!'],
+      aventura: [
+        { narrador: 'Praia do Rosa, dezembro de 2018. Na festa, um cara de camisa azul vem cambaleando até a equipe.' },
+        'Oi, eu sou o Bruno! Minha dança é nível 1, mas a chegaceira é nível 9. Bora dançar?',
+        { pergunta: 'A Nick recusou a dança. O que o Bruno fez em seguida?', opcoes: ['Foi embora triste', 'Pediu o número dela', 'Dançou sozinho', 'Fingiu um desmaio'], certa: 2,
+          acertou: 'Dança nível 1, chegaceira nível 9. Funcionou!', errou: 'Que nada! Eu não desisto fácil assim. Tenta de novo.' },
+        { narrador: 'Toda sexta-feira o celular apita. É o Bruno: "Vai fazer alguma coisa hoje?"' },
+        { pergunta: 'Mais uma sexta, mais uma mensagem do Bruno. Aceitar o convite?', certa: 1,
+          acertou: 'Finalmente! Foram só 3 meses de mensagens.', errou: 'Tudo bem, sexta que vem eu pergunto de novo. Vai fazer algo hoje?' },
+        { pergunta: 'Onde foi o primeiro beijo do Bruno e da Nick?', opcoes: ['Na Praia do Rosa', 'Numa pracinha em Floripa', 'Num barco na Indonésia', 'Na cozinha de casa'], certa: 2,
+          acertou: 'Isso! Do lado do escorregador, no meio dos universitários.', errou: 'Errou! Dica: tinha escorregador e universitário bebendo na rua.' },
+        { pergunta: 'Quem recebe as visitas lá em casa tentando morder?', opcoes: ['O Bruno', 'A Nick', 'O Dino', 'O vizinho'], certa: 3,
+          acertou: 'O Dino! Bravo, mas é o nosso cachorrinho.', errou: 'Eu não mordo ninguém! Tenta de novo.' },
+        { pergunta: 'O Bruno lavou a louça antes de vir pra esta festa?', certa: 2,
+          acertou: 'Como vocês sabem? Comecei outra coisa e esqueci...', errou: 'Quem dera! Eu esqueci. Tenta de novo.' },
+        { narrador: 'A Nick viu a pia cheia de louça. O Bruno já vem com as desculpas prontas!' },
+        { luta: true },
+        'Vocês venceram! O prêmio é uma dança comigo. Nível 1, mas com muito amor!',
+      ],
+    },
+    {
       nome: 'Shrek', boneco: 'ogro', foto: '', premio: 'picareta',
       aventura: [
-        { narrador: 'Um noivo verde e enorme está sentado na lama, comendo uma cebola.' },
+        { narrador: 'Um marido verde e enorme está sentado na lama, comendo uma cebola.' },
         'Ei! O que vocês estão fazendo no MEU pântano?!',
-        { pergunta: 'Vocês vieram buscar o noivo mais cheiroso da festa?', certa: 1, acertou: 'Cheiroso?! Ninguém nunca me disse isso...', errou: 'Então podem voltar por onde vieram!' },
+        { pergunta: 'Vocês vieram buscar o marido mais cheiroso da festa?', certa: 1, acertou: 'Cheiroso?! Ninguém nunca me disse isso...', errou: 'Então podem voltar por onde vieram!' },
         { pergunta: 'Ogros são cheios de camadas, que nem...', opcoes: ['Uma cebola', 'Um bolo de casamento', 'Um pavê', 'Um véu'], certa: 1, acertou: 'Isso! Camadas! Vocês entendem de ogro.', errou: 'Não, não... pensa em algo que faz chorar.' },
-        { pergunta: 'Ele pode levar o burro falante como padrinho?', certa: 2, acertou: 'Tá bom... ele ia falar a cerimônia inteira mesmo.', errou: 'Sério?! Ele não ia calar a boca no altar. Tenta de novo!' },
+        { pergunta: 'Ele pode levar o burro falante pra morar com vocês?', certa: 2, acertou: 'Tá bom... ele ia falar o dia inteiro mesmo.', errou: 'Sério?! Ele não ia calar a boca nunca. Tenta de novo!' },
         'Tá bom, vocês venceram. Levem essa PICARETA: tem uma pedra enorme no caminho.',
       ],
     },
     {
-      nome: 'Noivo 3', foto: '', premio: 'tocha',
-      aventura: [
-        'Você demorou! Eu já tava indo jogar bola.',
-        { pergunta: 'Ele pode ir no futebol na véspera do casamento?', certa: 2 },
-        { pergunta: 'Quantos anos de namoro a gente tem?', opcoes: ['2', '4', '6', '8'], certa: 3 },
-        'Tá bom, eu fico. Mas antes você vai ter que me convencer!',
-        { luta: true },
-        'Pronto, sou seu! Leva essa TOCHA pra enxergar melhor.',
-      ],
-    },
-    {
-      nome: 'Noivo 4', foto: '', premio: 'Um brinde com as madrinhas!',
+      nome: 'Marido 4', foto: '', premio: 'Um brinde com as madrinhas!',
       aventura: [
         'Parou! Ninguém passa sem responder a pergunta final.',
-        { pergunta: 'Você aceita casar comigo?', certa: 1, acertou: 'SIM! O altar está logo ali!', errou: 'Como assim NÃO?! Pensa de novo...' },
-        'Bora pro altar! Mas antes, um prêmio pra comemorar.',
+        { pergunta: 'Você casaria comigo de novo?', certa: 1, acertou: 'SIM! A saída está logo ali!', errou: 'Como assim NÃO?! Pensa de novo...' },
+        'Bora pra saída! Mas antes, um prêmio pra comemorar.',
       ],
     },
   ],
 
   // ---------------------------------------------------------------------
-  //  FRASES DA NOIVA — apertando o botão X do controle (ou Y), a noiva solta
+  //  FRASES DA ESPOSA — apertando o botão X do controle (ou Y), a esposa solta
   //  uma dessas frases num balão, sorteada. Pode pôr quantas quiser.
   //  Teclado: E (time da esquerda) e O (time da direita). Celular: botão 💬.
   // ---------------------------------------------------------------------
   frasesDaNoiva: [
     'Bruno, se eu for na cozinha e a louça não tiver lavada, tu vai panhar!',
-    'Exemplo: Amor, a toalha molhada NÃO mora em cima da cama!',
-    'Exemplo: Quem deixou a tampa da privada levantada?!',
-    'Exemplo: Futebol hoje? Só se for no casamento do teu primo!',
+    'Bruno, não deu descarga!',
+    'Bruno, esqueceu a louça!',
+    'Vamos pra praia!',
+    'Amor, abre um vinho pra mim!',
+    'Sai do Claude!',
   ],
 
-  // Desculpas que os noivos usam como "ataque" nas lutas.
+  // Desculpas que os maridos usam como "ataque" nas lutas.
   ataquesDosNoivos: [
     'Esqueci, amor...',
     'Só mais uma partida!',
@@ -112,7 +126,7 @@ window.CONFIG = {
   ],
 
   regras: {
-    noivosParaSair: 'todos', // quantos noivos precisam seguir a noiva para o altar abrir ('todos' ou um número)
+    noivosParaSair: 'todos', // quantos maridos precisam seguir a esposa para a saída abrir ('todos' ou um número)
     tamanhoLabirinto: 11, // tamanho em "salas" (11 = médio; 8 = curto; 14 = longo)
     visao: [1.6, 2.6, 3.6, 5], // raio de visão em quadradinhos: sem tocha, 1, 2 e 3 tochas
     esperaAoErrar: 3, // segundos de espera depois de uma resposta errada
@@ -124,7 +138,7 @@ window.CONFIG = {
     confirmar: [0], // botão "A"
     voltar: [1], // botão "B"
     start: [9],
-    falar: [2, 3], // botões X e Y: a noiva fala uma frase
+    falar: [2, 3], // botões X e Y: a esposa fala uma frase
     festa: [4, 5], // gatilhos L1 e R1: modo festa (globo de discoteca)
   },
 
@@ -133,15 +147,15 @@ window.CONFIG = {
   // para as luzes e a dança irem no ritmo (a batida padrão é 120).
   festa: { bpm: 120 },
 
-  // CRÉDITOS: rolam quando um time chega ao altar. A música é escolhida no título,
-  // em "Música dos créditos". Os times, os noivos e os magos entram sozinhos;
+  // CRÉDITOS: rolam quando um time escapa do templo. A música é escolhida no título,
+  // em "Música dos créditos". Os times, os maridos e os magos entram sozinhos;
   // aqui vão as linhas extras: ['função', 'nome'].
   creditos: {
     linhas: [
       ['Ideia e direção', 'Nego'],
-      ['Roteiros das aventuras', 'Os noivos'],
+      ['Roteiros das aventuras', 'Os maridos'],
       ['Programação e desenhos', 'Claude'],
     ],
-    final: 'Feito com muito amor para as nossas noivas ♥',
+    final: 'Feito com muito amor para as nossas esposas ♥',
   },
 };

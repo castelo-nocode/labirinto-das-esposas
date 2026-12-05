@@ -9,7 +9,7 @@
 <style>
 /* VOICE: animado e claro, um convite de amigo, nada de manual técnico
    IDEA: a página se comporta como uma caixa de diálogo de jogo de Game Boy Color
-   PICTURE: uma cena do jogo em HTML: retrato do noivo, fala e menu SIM/NÃO
+   PICTURE: uma cena do jogo em HTML: retrato do marido, fala e menu SIM/NÃO
    COLOUR and TYPE: rosa do jogo #ff6f9c, lilás #a98bff, ameixa escura #1a1426; Press Start 2P nos títulos, VT323 na cena, Nunito no texto
    LAYOUT: faixa de abertura com a cena; depois uma coluna calma com passos, lista, regras e o prompt com botão de copiar */
 :root{color-scheme:light dark;--bg:light-dark(#fff6fa,#120d1b);--ink:light-dark(#241a30,#f3ecf8);--soft:light-dark(#6a5a78,#b9aec8);--card:light-dark(#ffffff,#1e1630);--line:light-dark(#ead7e3,#33284a);--rosa:#ff6f9c;--lilas:#a98bff;--ameixa:#1a1426;--code:light-dark(#2a1f3a,#0c0814)}
@@ -64,7 +64,7 @@ pre{background:var(--code);color:#f0e8f8;border-radius:14px;padding:18px 20px;fo
   <div class="wrap">
     <div>
       <h1>Monte a sua aventura</h1>
-      <p>No jogo das noivas, cada noivo vira uma fase. Quando a equipe chega até você, começa a sua aventura: falas, perguntas sobre vocês dois e, se quiser, uma luta no final. Aqui está tudo o que você precisa preparar.</p>
+      <p>No jogo das esposas, cada marido vira uma fase. Quando a equipe chega até você, começa a sua aventura: falas, perguntas sobre vocês dois e, se quiser, uma luta no final. Aqui está tudo o que você precisa preparar.</p>
     </div>
     <div class="tv" aria-label="Exemplo de como a aventura aparece no jogo">
       <div class="gb cartao">
@@ -73,10 +73,10 @@ pre{background:var(--code);color:#f0e8f8;border-radius:14px;padding:18px 20px;fo
           <rect x="5" y="6" width="2" height="1" fill="#462418"/><rect x="9" y="6" width="2" height="1" fill="#462418"/><rect x="4" y="8" width="8" height="3" fill="#4e382e"/><rect x="6" y="9" width="4" height="1" fill="#fff"/>
           <rect x="3" y="12" width="10" height="4" fill="#2e2e40"/><rect x="7" y="12" width="2" height="4" fill="#fafaff"/><rect x="7" y="12" width="2" height="1" fill="#c8283c"/>
         </svg>
-        <div><b>NOIVO</b><span>Aventura 1 de 4</span></div>
+        <div><b>MARIDO</b><span>Aventura 1 de 4</span></div>
       </div>
       <div class="cena">
-        <div class="gb fala">Noivo: Antes de eu te seguir, me diz uma coisa: você me ama mesmo de pijama velho?</div>
+        <div class="gb fala">Marido: Antes de eu te seguir, me diz uma coisa: você me ama mesmo de pijama velho?</div>
         <div class="gb menu"><i>▶</i>SIM<br>NÃO</div>
       </div>
     </div>
@@ -97,19 +97,19 @@ pre{background:var(--code);color:#f0e8f8;border-radius:14px;padding:18px 20px;fo
 
   <section class="band" style="padding-top:0">
     <div class="wrap">
-      <h2>O que cada noivo precisa mandar</h2>
+      <h2>O que cada marido precisa mandar</h2>
       <ul class="lista">
         <li><b>Nome no jogo:</b> seu nome ou apelido, até 14 letras.</li>
-        <li><b>Nome da namorada</b> e como ela te chama.</li>
+        <li><b>Nome da esposa</b> e como ela te chama.</li>
         <li><b>Seu visual</b> para o boneco em pixel art: cabelo, barba, óculos, cor da pele, roupa marcante.</li>
         <li><b>Foto do rosto</b> (opcional): de frente, com boa luz.</li>
         <li><b>Tema da aventura:</b> uma cena curta inspirada em algo de vocês (uma viagem, o primeiro encontro, uma mania).</li>
         <li><b>Roteiro:</b> de 6 a 12 passos com falas, 3 a 5 perguntas e uma fala final.</li>
-        <li><b>Luta no final?</b> Se sim, 3 a 5 desculpas suas que viram os ataques do noivo.</li>
+        <li><b>Luta no final?</b> Se sim, 3 a 5 desculpas suas que viram os ataques do marido.</li>
         <li><b>Prêmio sugerido</b> da vida real (opcional), para a equipe ganhar na festa.</li>
-        <li><b>Frases da noiva:</b> 3 a 5 frases que ela vive te falando. Elas vão para o botão que faz a noiva falar.</li>
+        <li><b>Frases da esposa:</b> 3 a 5 frases que ela vive te falando. Elas vão para o botão que faz a esposa falar.</li>
       </ul>
-      <p class="nota">As duas equipes passam por todos os noivos, então a outra equipe também vai responder sobre vocês. Errar não elimina: aparece sua reação, esperam 3 segundos e tentam de novo. E tudo aparece na TV para o grupo inteiro, então nada que ela não gostaria de ver num telão.</p>
+      <p class="nota">As duas equipes passam por todos os maridos, então a outra equipe também vai responder sobre vocês. Errar não elimina: aparece sua reação, esperam 3 segundos e tentam de novo. E tudo aparece na TV para o grupo inteiro, então nada que ela não gostaria de ver num telão.</p>
     </div>
   </section>
 
@@ -120,7 +120,7 @@ pre{background:var(--code);color:#f0e8f8;border-radius:14px;padding:18px 20px;fo
         <table>
           <thead><tr><th>Tipo de passo</th><th>O que é</th><th>Limite</th></tr></thead>
           <tbody>
-            <tr><td>Fala</td><td>Algo que o noivo diz</td><td>100 caracteres</td></tr>
+            <tr><td>Fala</td><td>Algo que o marido diz</td><td>100 caracteres</td></tr>
             <tr><td>Narração</td><td>Descreve a cena, sem nome</td><td>100 caracteres</td></tr>
             <tr><td>Pergunta SIM/NÃO</td><td>Com a resposta certa</td><td>90 caracteres</td></tr>
             <tr><td>Pergunta de alternativas</td><td>2 a 4 opções, uma certa</td><td>90 + 24 por opção</td></tr>
@@ -136,26 +136,26 @@ pre{background:var(--code);color:#f0e8f8;border-radius:14px;padding:18px 20px;fo
     <div class="wrap">
       <h2>O prompt para a sua IA</h2>
       <div class="copiar"><button type="button" id="btn">Copiar o prompt</button><span id="ok" role="status"></span></div>
-<pre id="prompt">Você vai me ajudar a montar a minha "aventura" num videogame que estamos fazendo de surpresa para as nossas namoradas, no estilo Pokémon Gold/Silver (pixel art, caixinhas de diálogo).
+<pre id="prompt">Você vai me ajudar a montar a minha "aventura" num videogame que estamos fazendo de surpresa para as nossas esposas, no estilo Pokémon Gold/Silver (pixel art, caixinhas de diálogo).
 
 COMO O JOGO FUNCIONA
-- Duas equipes de noivas jogam ao mesmo tempo na TV, cada uma com um controle, num labirinto escuro.
-- Pelo caminho elas encontram os noivos. Cada noivo tem uma aventura curta: ele fala algumas coisas, faz perguntas e, se quiser, desafia a equipe para uma luta no final. Quando a equipe termina, ganha um prêmio e o noivo passa a seguir a noiva.
-- As DUAS equipes passam pela aventura de TODOS os noivos. A minha namorada vai estar em uma das equipes, e a outra equipe também vai responder sobre a gente. As perguntas devem divertir todo mundo, mas quem sabe as respostas de verdade é ela.
+- Duas equipes de esposas jogam ao mesmo tempo na TV, cada uma com um controle, num labirinto escuro.
+- Pelo caminho elas encontram os maridos. Cada marido tem uma aventura curta: ele fala algumas coisas, faz perguntas e, se quiser, desafia a equipe para uma luta no final. Quando a equipe termina, ganha um prêmio e o marido passa a seguir a esposa.
+- As DUAS equipes passam pela aventura de TODOS os maridos. A minha esposa vai estar em uma das equipes, e a outra equipe também vai responder sobre a gente. As perguntas devem divertir todo mundo, mas quem sabe as respostas de verdade é ela.
 - Se errarem uma pergunta, aparece uma reação minha, esperam 3 segundos e tentam de novo. Errar não elimina ninguém, só atrasa (e rende risada).
 - Tudo aparece na TV para o grupo inteiro: nada que ela não gostaria de ver num telão na frente das amigas.
 
 SEU PAPEL
-Seja um entrevistador animado e curioso. Faça as perguntas em blocos curtos (no máximo 3 de cada vez), espere as minhas respostas e puxe detalhes engraçados ou carinhosos. Use português do Brasil e tom leve. Não invente fatos sobre o nosso relacionamento: se faltar algo, pergunte.
+Seja um entrevistador animado e curioso. Faça as perguntas em blocos curtos (no máximo 3 de cada vez), espere as minhas respostas e puxe detalhes engraçados ou carinhosos. Use português do Brasil e tom leve. Não invente fatos sobre o nosso relacionamento: se fsaída algo, pergunte.
 
 O QUE VOCÊ PRECISA DESCOBRIR
-1. Básico: meu nome ou apelido como vai aparecer no jogo (até 14 letras), o nome da minha namorada e como ela me chama.
+1. Básico: meu nome ou apelido como vai aparecer no jogo (até 14 letras), o nome da minha esposa e como ela me chama.
 2. Meu visual, para desenharem meu boneco em pixel art: cabelo (cor, tamanho, liso ou cacheado, careca), barba, óculos, cor da pele, roupa ou acessório marcante. Pergunte também se vou mandar uma foto do rosto (de frente, com boa luz).
 3. A nossa história: como e onde nos conhecemos, primeiro encontro, primeiro beijo, viagens marcantes, piadas internas, apelidos, manias dela, manias minhas que ela reclama, comidas, músicas, séries, bichos de estimação, planos para o futuro.
-4. O tema da aventura: uma cena curta inspirada em algo nosso (ex.: "o noivo está perdido no aeroporto daquela viagem"). Sugira 3 temas a partir do que eu contar e me deixe escolher.
-5. Luta no final (sim ou não). Se sim, 3 a 5 "desculpas" que eu daria e que vão virar os ataques do noivo na luta (ex.: "Só mais uma partida!").
-6. Prêmio: o jogo já tem alguns prêmios próprios, mas posso sugerir um prêmio da vida real que a equipe ganha na festa (ex.: "um abraço do noivo"). É opcional.
-7. Frases da noiva: 3 a 5 frases que ela vive me falando (ex.: "Se eu for na cozinha e a louça não tiver lavada, tu vai panhar!"). Elas vão para um botão do controle que faz a noiva falar.
+4. O tema da aventura: uma cena curta inspirada em algo nosso (ex.: "o marido está perdido no aeroporto daquela viagem"). Sugira 3 temas a partir do que eu contar e me deixe escolher.
+5. Luta no final (sim ou não). Se sim, 3 a 5 "desculpas" que eu daria e que vão virar os ataques do marido na luta (ex.: "Só mais uma partida!").
+6. Prêmio: o jogo já tem alguns prêmios próprios, mas posso sugerir um prêmio da vida real que a equipe ganha na festa (ex.: "um abraço do marido"). É opcional.
+7. Frases da esposa: 3 a 5 frases que ela vive me falando (ex.: "Se eu for na cozinha e a louça não tiver lavada, tu vai panhar!"). Elas vão para um botão do controle que faz a esposa falar.
 
 REGRAS DA AVENTURA (o jogo só aceita assim)
 - De 6 a 12 passos no total, contando uma mini-história: começo (1 a 3 falas ou narrações), meio (3 a 5 perguntas, intercaladas com falas) e fim (luta opcional e uma fala final entregando o prêmio).
@@ -173,16 +173,16 @@ REGRAS DA AVENTURA (o jogo só aceita assim)
 COMO TERMINAR
 Depois de juntar tudo, me mostre um rascunho da aventura e peça ajustes. Quando eu aprovar, gere o DOCUMENTO FINAL exatamente no modelo abaixo, dentro de um bloco de código, sem nada antes nem depois, para eu copiar e mandar para o organizador. Confira os limites de caracteres e encurte o que passar.
 
-=== AVENTURA DO NOIVO ===
+=== AVENTURA DO MARIDO ===
 Nome no jogo:
-Namorada:
+Esposa:
 Foto do rosto: (vou mandar / não vou mandar)
 Visual do boneco:
 Prêmio sugerido:
 Luta no final: (sim / não)
 Desculpas na luta:
 -
-Frases da noiva:
+Frases da esposa:
 -
 
 ROTEIRO
