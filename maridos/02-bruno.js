@@ -5,6 +5,12 @@
 marido({
   nome: 'Bruno', time: 2, boneco: 'bruno', foto: '', premio: 'tocha', premioReal: 'Uma dança com o Bruno!',
   // desculpas que ele usa como "ataque" na luta (se não tiver, usa a lista geral lá embaixo)
+  // frases que a Nick vive falando: vão para o botão que faz a esposa falar
+  frasesDaEsposa: [
+    'Bruno, se eu for na cozinha e a louça não tiver lavada, tu vai panhar!',
+    'Bruno, não deu descarga!',
+    'Bruno, esqueceu a louça!',
+  ],
   desculpas: ['Eu esqueci!', 'Comecei outra coisa...', 'É o TDAH!', 'Já ia lavar!'],
   aventura: [
     { narrador: 'Praia do Rosa, dezembro de 2018. Na festa, um cara de camisa azul vem cambaleando até a equipe.' },

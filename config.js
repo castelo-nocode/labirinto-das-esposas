@@ -20,13 +20,11 @@ window.CONFIG = {
 
   // ---------------------------------------------------------------------
   //  FRASES DA ESPOSA — apertando o botão X do controle (ou Y), a esposa solta
-  //  uma dessas frases num balão, sorteada. Pode pôr quantas quiser.
+  //  uma dessas frases num balão, sorteada. Pode pôr quantas quiser. Estas valem para os dois
+  //  times; as de cada casal ficam no arquivo do marido (frasesDaEsposa) e só aparecem no time dele.
   //  Teclado: E (time da esquerda) e O (time da direita). Celular: botão 💬.
   // ---------------------------------------------------------------------
   frasesDaNoiva: [
-    'Bruno, se eu for na cozinha e a louça não tiver lavada, tu vai panhar!',
-    'Bruno, não deu descarga!',
-    'Bruno, esqueceu a louça!',
     'Vamos pra praia!',
     'Amor, abre um vinho pra mim!',
     'Sai do Claude!',
@@ -111,4 +109,7 @@ window.CONFIG = {
 
 // Cada arquivo de maridos/ chama marido({...}) para entrar no jogo (ativo: false = fica de fora).
 window.TESTAR = ((typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('testar')) || '').trim().toLowerCase();
-window.marido = (m) => { if (m && m.ativo !== false && m.nome) window.CONFIG.noivos.push(m); };
+window.marido = (m) => {
+  if (!m || m.ativo === false || !m.nome) return;
+  window.CONFIG.noivos.push(m);
+};

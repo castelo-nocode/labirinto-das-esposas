@@ -60,7 +60,9 @@
 
     // ------------------------------------------------------------ a noiva fala (botão X)
     brideSays() {
-      const list = (CONFIG.frasesDaNoiva || []).filter(Boolean);
+      // frases gerais do config.js + as dos maridos deste labirinto (frasesDaEsposa no arquivo de cada um)
+      const mine = Match.mazes[this.team].grooms.flatMap((g) => CONFIG.noivos[g.idx].frasesDaEsposa || []);
+      const list = (CONFIG.frasesDaNoiva || []).concat(mine).filter(Boolean);
       if (!list.length) return;
       if (!this.bag || !this.bag.length) { // sorteia sem repetir até passar por todas
         this.bag = Phaser.Utils.Array.Shuffle(list.map((_, i) => i));

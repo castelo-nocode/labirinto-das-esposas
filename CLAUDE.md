@@ -67,6 +67,8 @@ com ajuda de uma IA. Ao adicionar sons ou imagens de terceiros, registre a licen
 
 ## Jornadas dos maridos
 
+- Para entrevistar um marido e escrever a jornada dele, use a skill `config-marido`
+  (`.claude/skills/config-marido/`).
 - Cada marido fica em `maridos/NN-nome.js` e chama `marido({...})` (definido no `config.js`), que o
   coloca em `CONFIG.noivos`. As 8 vagas já estão listadas nos dois HTML, para que ninguém precise
   editar arquivos compartilhados. Cada marido trabalha na sua worktree ou branch (`jornada/<nome>`)
