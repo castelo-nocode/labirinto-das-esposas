@@ -1,67 +1,21 @@
-// MODO FESTA: qualquer jogador aperta START (+) ou a tecla P (no celular, o botão 🪩).
-// Os dois times param, um globo de discoteca desce, as luzes de boate acendem e todo mundo dança.
-// Aperte de novo para voltar ao jogo. A música vem de CONFIG.festa.musica (em assets/), ou de um
-// arquivo escolhido no título (botão "Festa"), que fica guardado neste navegador e tem prioridade.
+// MODO FESTA (surpresa: nada na tela conta que existe). Liga com L1 ou R1 no controle, P no teclado,
+// ou A e B juntos no celular. Os dois times param, um globo de discoteca desce, as luzes de boate
+// acendem e todo mundo dança. Aperte de novo para voltar ao jogo. A música vem de CONFIG.festa.musica.
 (function () {
   const { W, H, txt } = G;
   const COLORS = [0xff6f9c, 0xa98bff, 0x5ee6ff, 0xfff27a, 0x7dff9a, 0xff9a5e];
 
-  // ---------- arquivo de música guardado no navegador (IndexedDB)
-  function idb(mode, fn) {
-    return new Promise((res, rej) => {
-      let r;
-      try { r = indexedDB.open('noivas-festa', 1); } catch (e) { rej(e); return; }
-      r.onupgradeneeded = () => r.result.createObjectStore('arquivos');
-      r.onerror = () => rej(r.error);
-      r.onsuccess = () => {
-        const tx = r.result.transaction('arquivos', mode);
-        const req = fn(tx.objectStore('arquivos'));
-        tx.oncomplete = () => res(req && req.result);
-        tx.onerror = () => rej(tx.error);
-      };
-    });
-  }
-
-  // músicas escolhidas pelo usuário: 'festa' e 'creditos' (tocam por <audio>, sem pesar a memória)
+  // músicas da festa e dos créditos (CONFIG.festa.musica e CONFIG.creditos.musica, em assets/).
+  // Tocam por <audio>, sem pesar a memória. São easter eggs: o título não mostra os nomes.
   const Songs = {
-    custom: {}, audio: {}, muted: false,
-    async loadSaved() {
-      for (const k of ['festa', 'creditos']) {
-        try { const v = await idb('readonly', (st) => st.get(k)); if (v && v.blob) this.set(k, v.blob, v.name); } catch (e) { /* sem armazenamento */ }
-      }
-    },
-    set(k, blob, name) {
-      this.stop(k);
-      this.audio[k] = null;
-      if (this.custom[k]) URL.revokeObjectURL(this.custom[k].url);
-      this.custom[k] = { url: URL.createObjectURL(blob), name: name || 'música' };
-    },
-    async choose(k, file) {
-      this.set(k, file, file.name);
-      try { await idb('readwrite', (st) => st.put({ blob: file, name: file.name }, k)); } catch (e) { /* vale só nesta sessão */ }
-    },
-    pick(k, done) {
-      const inp = document.createElement('input');
-      inp.type = 'file';
-      inp.accept = 'audio/*,.mp3,.m4a,.wav';
-      inp.style.cssText = 'position:fixed;left:-9999px;opacity:0';
-      document.body.appendChild(inp); // alguns navegadores só abrem a janela se o campo estiver na página
-      inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) this.choose(k, f).then(() => done && done()); };
-      inp.click();
-    },
-    // música que já vem no jogo (config.js), usada quando ninguém escolheu um arquivo
+    audio: {}, muted: false,
     builtin(k) { const c = CONFIG[k]; return c && c.musica ? c : null; },
-    has(k) { return !!(this.custom[k] || this.builtin(k)); },
-    label(k, fallback) {
-      const c = this.custom[k], b = this.builtin(k);
-      return c ? c.name.replace(/\.[^.]+$/, '').slice(0, 16) : b ? b.nome || b.musica : fallback;
-    },
+    has(k) { return !!this.builtin(k); },
     play(k, scene, fromStart) {
-      const c = this.custom[k], b = this.builtin(k);
-      const url = c ? c.url : b ? window.ASSET(b.musica) : null;
-      if (!url) return false;
+      const b = this.builtin(k);
+      if (!b) return false;
       let a = this.audio[k];
-      if (!a) { a = this.audio[k] = new Audio(url); a.loop = true; }
+      if (!a) { a = this.audio[k] = new Audio(window.ASSET(b.musica)); a.loop = true; }
       if (fromStart) a.currentTime = 0;
       a.muted = this.muted || (scene && scene.sound.mute);
       a.volume = 0.9;
@@ -83,7 +37,7 @@
       Music.stopJingle();
       if (Music.current && Music.current.isPlaying) Music.current.pause();
       this.beatMs = 60000 / ((CONFIG.festa && CONFIG.festa.bpm) || 120);
-      if (Songs.play('festa', scene)) { /* música escolhida pelo usuário */ } else if (scene.cache.audio.exists('musica_festa')) {
+      if (Songs.play('festa', scene)) { /* música do config.js */ } else if (scene.cache.audio.exists('musica_festa')) {
         if (!this.sound) this.sound = scene.sound.add('musica_festa', { loop: true, volume: 0.75 });
         this.sound.play();
       }
@@ -175,7 +129,7 @@
       this.sparks = Array.from({ length: 8 }, () => this.add.star(cx, 118, 4, 1.5, 6, 0xffffff).setAlpha(0).setBlendMode(ADD));
       this.title = txt(this, cx, H - 78, 'HORA DA FESTA!', G.SOLO ? 18 : 24, '#fff27a', { pixel: true, stroke: '#702040', strokeThickness: 7 }).setOrigin(0.5).setAlpha(0);
       this.tweens.add({ targets: this.title, alpha: 1, duration: 300, delay: 1100 });
-      this.hint = txt(this, cx, H - 34, G.SOLO ? 'Toque em 🪩 Festa para voltar' : 'Aperte L1 ou R1 (ou P) para voltar ao jogo', 22, '#ffffff', { stroke: '#000', strokeThickness: 5 }).setOrigin(0.5).setAlpha(0);
+      this.hint = txt(this, cx, H - 34, G.SOLO ? 'Aperte A e B juntos para voltar' : 'Aperte L1 ou R1 (ou P) para voltar ao jogo', 22, '#ffffff', { stroke: '#000', strokeThickness: 5 }).setOrigin(0.5).setAlpha(0);
       this.tweens.add({ targets: this.hint, alpha: 1, duration: 300, delay: 1400 });
       this.beatN = 0;
       this.beatEv = this.time.addEvent({ delay: Disco.beatMs, loop: true, callback: () => this.beat() });
@@ -189,6 +143,8 @@
     beat() {
       this.beatN++;
       this.game.events.emit('disco-beat', this.beatN);
+      // os controles vibram no tempo da música (mais forte no primeiro tempo do compasso)
+      for (const t of G.SOLO ? [0] : [0, 1]) Input.pattern(t, [[50, this.beatN % 4 === 1 ? 0.45 : 0.2]]);
       this.dim.setAlpha(0.18);
       this.tweens.add({ targets: this.dim, alpha: 0.32, duration: Disco.beatMs * 0.8 });
       this.title.setScale(1.12);

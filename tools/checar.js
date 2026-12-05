@@ -1,0 +1,87 @@
+// Confere as jornadas dos maridos (maridos/*.js) antes de abrir o jogo: erros de digitação,
+// resposta certa fora das opções, desenho ou foto que não existe, nome repetido...
+//
+// Rodar:  node tools/checar.js            (todos os maridos)
+//         node tools/checar.js Bruno      (só um)
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.join(__dirname, '..');
+const only = (process.argv[2] || '').trim().toLowerCase();
+const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1])
+  .filter((s) => s === 'config.js' || s.startsWith('maridos/') || s === 'src/maze.js');
+
+const ctx = { window: {} };
+vm.createContext(ctx);
+vm.runInContext('var marido = (m) => window.marido(m);', ctx);
+let ok = true;
+const bad = (who, msg) => { ok = false; console.log(`✗ ${who}: ${msg}`); };
+for (const s of scripts) {
+  const file = path.join(ROOT, s);
+  if (!fs.existsSync(file)) { bad(s, 'arquivo não encontrado (está no index.html mas não existe)'); continue; }
+  const before = ctx.window.CONFIG ? ctx.window.CONFIG.noivos.length : 0;
+  try {
+    vm.runInContext(fs.readFileSync(file, 'utf8'), ctx, { filename: s });
+  } catch (e) {
+    const where = (e.stack || '').split('\n').find((l) => l.includes(s)) || '';
+    bad(s, `o arquivo tem um erro de escrita (${e.message}) ${where.trim()}` +
+      '\n    dica: confira vírgulas no fim das linhas, aspas fechadas e { } [ ] em pares');
+    continue;
+  }
+  if (s.startsWith('maridos/')) {
+    const added = ctx.window.CONFIG.noivos.slice(before);
+    added.forEach((n) => { n.__arquivo = s; });
+  }
+}
+const { CONFIG } = ctx.window;
+if (!CONFIG) { console.log('✗ config.js não carregou'); process.exit(1); }
+
+const asset = (f) => fs.existsSync(path.join(ROOT, 'assets', f));
+const names = new Map();
+const PREMIOS = ['tocha', 'picareta', 'bussola'];
+for (const n of CONFIG.noivos) {
+  const who = `${n.nome} (${n.__arquivo})`;
+  if (only && n.nome.trim().toLowerCase() !== only) continue;
+  const key = n.nome.trim().toLowerCase();
+  if (names.has(key)) bad(who, `o nome "${n.nome}" já é usado em ${names.get(key)}`);
+  names.set(key, n.__arquivo);
+  if (n.time != null && ![1, 2].includes(Number(n.time))) bad(who, `time: ${JSON.stringify(n.time)} — use 1, 2 ou apague a linha (= os dois times)`);
+  if (typeof n.boneco === 'string' && n.boneco && !asset(`noivo_${n.boneco}_mundo.png`)) bad(who, `boneco: '${n.boneco}' não tem desenho (falta assets/noivo_${n.boneco}_mundo.png). Use um número de 1 a 6 enquanto o desenho não fica pronto`);
+  if (typeof n.boneco === 'number' && (n.boneco < 1 || n.boneco > 6)) bad(who, `boneco: ${n.boneco} — os bonecos prontos vão de 1 a 6`);
+  if (n.foto && !fs.existsSync(path.join(ROOT, n.foto))) bad(who, `foto: '${n.foto}' não existe`);
+  if (!n.premio) bad(who, "falta o prêmio (premio: 'tocha', 'picareta', 'bussola' ou um texto)");
+  else if (typeof n.premio !== 'string') bad(who, 'premio precisa ser um texto entre aspas');
+  if (!Array.isArray(n.aventura) || !n.aventura.length) bad(who, 'a aventura está vazia');
+  (n.aventura || []).forEach((st, i) => {
+    const at = `passo ${i + 1} da aventura`;
+    if (typeof st === 'string') { if (!st.trim()) bad(who, `${at}: texto vazio`); return; }
+    if (!st || typeof st !== 'object') { bad(who, `${at}: não entendi este passo`); return; }
+    if (st.luta) return;
+    if (st.narrador != null) { if (!String(st.narrador).trim()) bad(who, `${at}: narração vazia`); return; }
+    if (st.pergunta) {
+      const opts = st.opcoes || ['SIM', 'NÃO'];
+      if (st.opcoes && (!Array.isArray(st.opcoes) || st.opcoes.length < 2 || st.opcoes.length > 4)) bad(who, `${at}: "opcoes" precisa ter de 2 a 4 alternativas`);
+      if (!Number.isInteger(st.certa) || st.certa < 1 || st.certa > opts.length) {
+        bad(who, `${at} ("${st.pergunta.slice(0, 40)}"): certa: ${JSON.stringify(st.certa)} — tem que ser um número de 1 a ${opts.length}` + (st.opcoes ? '' : ' (1 = SIM, 2 = NÃO)'));
+      }
+      return;
+    }
+    bad(who, `${at}: não é fala, narrador, pergunta nem luta (${JSON.stringify(st).slice(0, 60)})`);
+  });
+  if (n.obstaculo) {
+    const o = n.obstaculo;
+    if (!o.imagem || !asset(o.imagem + '.png')) bad(who, `obstáculo: imagem '${o.imagem}' não existe em assets/ (use 'louca' ou 'toalha', ou rode o desenho novo)`);
+    if (!Array.isArray(o.bloqueado) || !o.bloqueado.length) bad(who, 'obstáculo: falta "bloqueado" (o que aparece quando o time chega sem o marido)');
+    if (!Array.isArray(o.resolve) || !o.resolve.length) bad(who, 'obstáculo: falta "resolve" (o que acontece quando ele está junto)');
+  }
+  if (ok || only) console.log(`✓ ${who}: ${(n.aventura || []).length} passos` + (n.time ? `, time ${n.time}` : ', nos dois times') + (n.obstaculo ? `, obstáculo ${n.obstaculo.imagem}` : ''));
+}
+if (only && !names.has(only)) bad(only, 'nenhum marido ativo com esse nome (confira o nome e se está ativo: true)');
+for (const t of [1, 2]) {
+  const list = CONFIG.noivos.filter((n) => n.time == null || Number(n.time) === t).map((n) => n.nome);
+  if (!only) console.log(`time ${t}: ${list.length} maridos — ${list.join(', ')}`);
+}
+console.log(ok ? '\nTudo certo!' : '\nArrume os itens com ✗ e rode de novo.');
+process.exit(ok ? 0 : 1);

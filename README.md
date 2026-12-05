@@ -10,8 +10,16 @@ Tem também uma versão de celular, com uma noiva só e controles na tela.
 
 ## Como jogar
 
+Primeiro gere os arquivos jogáveis com `python3 tools/build.py` (a pasta `dist/` fica fora do git).
+
 - **Na TV (dois times):** abra `dist/jogo-das-noivas.html` no Chrome. Funciona sem internet.
 - **No celular:** abra `dist/jogo-celular.html`.
+
+A partida dura uns 15 minutos. Se um time demorar, o jogo ajuda sozinho: aos 12 minutos dá uma
+bússola, aos 13 acende todas as tochas e aos 14 e meio abre a saída (`regras.ajudas` no `config.js`).
+
+Os controles vibram: na contagem, nas lutas, nos acertos e quando o outro time pega um marido. Um
+"coração" pulsa no controle quando um marido está perto, e bate mais rápido quanto mais perto ele está.
 
 Antes de começar, clique na tela ou aperte uma tecla uma vez. O navegador só libera o som depois disso.
 
@@ -25,29 +33,37 @@ Antes de começar, clique na tela ou aperte uma tecla uma vez. O navegador só l
 | Testar e calibrar controles (no título) | − (SELECT) | T |
 | Trocar os lados (no título) | Y | Tab |
 
+Os maridos ficam no labirinto do seu time (cada time tem os seus). Alguns deixam um obstáculo no
+caminho, como uma louça suja ou uma toalha molhada, que só sai da frente com o marido responsável junto.
+
 ## Como personalizar
 
-Quase tudo fica em `config.js`: nomes dos times, os noivos e as aventuras deles, os prêmios,
-os magos e as perguntas, as frases da noiva e os créditos. Depois de editar, gere de novo os
-arquivos jogáveis:
+Cada marido escreve a sua jornada num arquivo só dele, em `maridos/` (veja `maridos/LEIAME.md`:
+como escrever, como testar com `index.html?testar=Nome` e como trabalhar cada um na sua worktree).
+O resto fica em `config.js`: os times, os magos e as perguntas, as frases da noiva, as regras e os
+créditos.
 
 ```
-python3 tools/build.py
+node tools/checar.js      # confere as jornadas (erros de escrita, resposta certa, imagens)
+node tools/duracao.js     # estima quanto dura uma partida
+python3 tools/build.py    # gera os arquivos jogáveis em dist/
 ```
 
-As músicas da festa e dos créditos já vêm no jogo (`festa.musica` e `creditos.musica` no `config.js`,
-arquivos em `assets/`). Para trocar só num computador, use os botões "Festa" e "Créditos" da tela
-de título: o arquivo escolhido fica guardado no navegador e passa na frente do que vem no jogo.
+**Surpresas (não contem para as esposas):** o modo festa não aparece em lugar nenhum do jogo. Elas
+descobrem apertando L1 ou R1 no controle (P no teclado, A e B juntos no celular). As músicas da
+festa e dos créditos também são easter eggs: ficam em `festa.musica` e `creditos.musica` no
+`config.js` (arquivos em `assets/`), e o título não mostra os nomes.
 
 A página `roteiro/index.html` traz o roteiro para os noivos montarem a sua aventura com a ajuda de uma IA.
 
 ## Pastas
 
+- `maridos/` — a jornada de cada marido, um arquivo por pessoa
 - `src/` — o código do jogo (Phaser 3)
 - `assets/` — imagens, músicas e sons já prontos para o jogo
 - `tools/` — scripts que geram os desenhos e sons e montam os arquivos de `dist/`
 - `fonte_assets/` — imagens e áudios originais usados como base (os áudios grandes ficam fora do git)
-- `dist/` — os arquivos jogáveis, gerados por `tools/build.py`
+- `dist/` — os arquivos jogáveis, gerados por `tools/build.py` (fora do git)
 - `roteiro/` — página com o roteiro para os noivos montarem a aventura
 - `prints/` — telas do jogo
 

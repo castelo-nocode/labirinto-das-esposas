@@ -8,12 +8,14 @@
   function newMatch() {
     const R = CONFIG.regras;
     const seed = R.semente || Math.floor(Math.random() * 1e9);
-    const maze = Maze.generate(R.tamanhoLabirinto, seed, CONFIG.magos, CONFIG.noivos);
+    // um labirinto por time: mesma planta (mesma semente), cada um com os seus maridos e obstáculos
+    const obstaculos = Maze.obstaclesOf(CONFIG.noivos);
+    const mazes = [0, 1].map((t) => Maze.generate(R.tamanhoLabirinto, seed, CONFIG.magos, CONFIG.noivos, obstaculos, G.SOLO ? null : t));
     window.Match = {
-      seed, maze,
+      seed, mazes, obstaculos,
       startAt: 0,
       winner: null,
-      teams: [0, 1].map(() => ({ captured: [], prizes: [], torches: 0, pickaxe: false, compass: false, wizardsDone: new Set(), usedQuestions: new Set(), finishedAt: null, inBattle: false, withGroom: false })),
+      teams: [0, 1].map(() => ({ captured: [], prizes: [], torches: 0, pickaxe: false, compass: false, wizardsDone: new Set(), usedQuestions: new Set(), finishedAt: null, inBattle: false, withGroom: false, ajudas: new Set(), saidaLivre: false })),
     };
   }
 
@@ -79,12 +81,19 @@
       this.load.spritesheet('noivas', A('noivas.png'), { frameWidth: 16, frameHeight: 16 });
       this.load.spritesheet('personagens', A('personagens.png'), { frameWidth: 16, frameHeight: 16 });
       this.load.spritesheet('noivos_mundo', A('noivos_mundo.png'), { frameWidth: 16, frameHeight: 16 });
-      this.load.spritesheet('noivo_eu_mundo', A('noivo_eu_mundo.png'), { frameWidth: 16, frameHeight: 16 });
-      this.load.spritesheet('noivo_ogro_mundo', A('noivo_ogro_mundo.png'), { frameWidth: 16, frameHeight: 16 });
-      this.load.spritesheet('noivo_bruno_mundo', A('noivo_bruno_mundo.png'), { frameWidth: 16, frameHeight: 16 });
+      // bonecos personalizados dos maridos (boneco: 'nome' -> assets/noivo_nome.png e noivo_nome_mundo.png)
+      // e desenhos dos obstáculos (imagem: 'nome' -> assets/nome.png): carregados pelo nome, sem mexer aqui
+      const exists = (f) => !window.ASSET_DATA || !!window.ASSET_DATA[f];
+      for (const b of new Set(CONFIG.noivos.map((n) => n.boneco).filter((b) => typeof b === 'string' && b))) {
+        if (exists(`noivo_${b}_mundo.png`)) this.load.spritesheet(`noivo_${b}_mundo`, A(`noivo_${b}_mundo.png`), { frameWidth: 16, frameHeight: 16 });
+        if (exists(`noivo_${b}.png`)) this.load.image(`noivo_${b}`, A(`noivo_${b}.png`));
+      }
+      for (const im of new Set(Maze.obstaclesOf(CONFIG.noivos).map((o) => o.imagem).filter(Boolean))) {
+        if (exists(im + '.png')) this.load.image(im, A(im + '.png'));
+      }
       this.load.spritesheet('tiles', A('tiles.png'), { frameWidth: 16, frameHeight: 16 });
       this.load.image('tileset', A('tiles.png'));
-      for (const n of ['noivo_eu', 'noivo_ogro', 'noivo_bruno', 'bussola', 'seta', 'exclamacao', 'alianca', 'tocha', 'picareta', 'coracao', 'noiva_costas_0', 'noiva_costas_1', 'noivo_0', 'noivo_1', 'noivo_2', 'noivo_3']) this.load.image(n, A(n + '.png'));
+      for (const n of ['bussola', 'seta', 'exclamacao', 'alianca', 'tocha', 'picareta', 'coracao', 'noiva_costas_0', 'noiva_costas_1', 'noivo_0', 'noivo_1', 'noivo_2', 'noivo_3']) this.load.image(n, A(n + '.png'));
       for (const n of ['musica_titulo', 'musica_labirinto', 'musica_batalha', 'jingle_encontro', 'musica_festa', 'sfx_golpe', 'sfx_passo', 'sfx_magia', 'sfx_fuga']) this.load.audio(n, A(n + '.mp3'));
       CONFIG.noivos.forEach((n, i) => { if (n.foto) this.load.image('foto_' + i, window.PHOTO ? window.PHOTO(n.foto) : n.foto); });
       this.load.on('loaderror', (f) => console.warn('Não carregou:', f.key, f.url && String(f.url).slice(0, 80)));
@@ -144,6 +153,7 @@
         const h = this.add.image(Math.random() * W, H + 20 + Math.random() * 300, 'coracao').setScale(2).setAlpha(0.5);
         this.tweens.add({ targets: h, y: -40, duration: 7000 + Math.random() * 6000, repeat: -1, delay: Math.random() * 5000 });
       }
+      if (window.TESTAR) this.time.delayedCall(300, () => this.go()); // modo teste: começa sozinho
       if (G.SOLO) { this.createSolo(); return; }
       txt(this, W / 2, 110, CONFIG.titulo.toUpperCase(), 30, '#ffd6e6', { pixel: true, stroke: '#702040', strokeThickness: 8, align: 'center', wordWrap: { width: 900 } }).setOrigin(0.5);
       txt(this, W / 2, 170, 'Resgate os maridos, ache a saída!', 30, '#ffffff').setOrigin(0.5);
@@ -159,32 +169,16 @@
       this.startTxt = txt(this, W / 2, 470, '', 32, '#fff27a').setOrigin(0.5);
       this.tweens.add({ targets: this.startTxt, alpha: 0.2, duration: 600, yoyo: true, repeat: -1 });
       this.testBtn = txt(this, W - 16, 16, 'Testar controles', 22, '#1a1426', { backgroundColor: '#ffd6e6', padding: { x: 10, y: 5 } }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
-      txt(this, W / 2, 515, 'Y: trocar os lados   •   − ou T: testar controles   •   Enter: começar já   •   No jogo, L1/R1 ou P: FESTA!', 22, '#8a80a8').setOrigin(0.5);
-      this.songButtons(16, 16, 0);
+      txt(this, W / 2, 515, 'Y: trocar os lados   •   − ou T: testar controles   •   Enter: começar já', 22, '#8a80a8').setOrigin(0.5);
 
       this.ready = [false, false];
       this.input.on('pointerdown', (ptr, objs) => {
         if (objs.includes(this.testBtn)) this.scene.start('controles');
-        else if (!objs.some((o) => o.songKey)) this.go();
+        else this.go();
       });
       this.since = this.time.now + 400;
       Music.play(this, 'musica_titulo');
     }
-    // botões para escolher o arquivo da música da festa e dos créditos (fica salvo neste navegador)
-    songButtons(x, y, _, small) {
-      const items = [['festa', '🪩 Festa', 'batida padrão'], ['creditos', '🎬 Créditos', 'música do título']];
-      let yy = y;
-      for (const [k, name, def] of items) {
-        const b = txt(this, x, yy, '', small ? 18 : 20, '#1a1426', { backgroundColor: '#c9b8ff', padding: { x: 8, y: 4 } }).setInteractive({ useHandCursor: true });
-        b.songKey = k;
-        const paint = () => b.setText(`${name}: ${Songs.label(k, def)}`);
-        paint();
-        b.on('pointerdown', () => Songs.pick(k, paint));
-        this.time.delayedCall(600, paint); // a música salva carrega logo depois de abrir
-        yy += small ? 30 : 34;
-      }
-    }
-
     updateTeams(time) {
       if (time < this.since) return;
       if (Input.anyJustDown('select') || Input.keyTapped('KeyT')) { this.scene.start('controles'); return; }
@@ -219,8 +213,7 @@
       });
       this.startTxt = txt(this, W / 2, 490, 'Toque em A para começar', 32, '#fff27a').setOrigin(0.5);
       this.tweens.add({ targets: this.startTxt, alpha: 0.2, duration: 600, yoyo: true, repeat: -1 });
-      this.songButtons(12, 12, 0, true);
-      this.input.on('pointerdown', (ptr, objs) => { if (!objs.some((o) => o.songKey)) this.go(); });
+      this.input.on('pointerdown', () => this.go());
       this.ready = this.time.now + 400;
       Music.play(this, 'musica_titulo');
     }

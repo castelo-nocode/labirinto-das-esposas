@@ -1,7 +1,7 @@
 // Tela "Testar controles": mostra cada controle ao vivo e permite calibrar (gravar quais botões são quais).
 (function () {
   const { W, H, txt } = G;
-  const NAMES = { up: 'CIMA', down: 'BAIXO', left: 'ESQUERDA', right: 'DIREITA', a: 'A', b: 'B', start: 'START (+)', falar: 'X (falar)', festa: 'L1 ou R1 (festa)' };
+  const NAMES = { up: 'CIMA', down: 'BAIXO', left: 'ESQUERDA', right: 'DIREITA', a: 'A', b: 'B', start: 'START (+)', falar: 'X (falar)', festa: 'L1 ou R1' };
   const LIGHTS = [['up', '↑'], ['down', '↓'], ['left', '←'], ['right', '→'], ['a', 'A'], ['b', 'B'], ['start', '+'], ['falar', 'X'], ['festa', 'L1']];
 
   class Controles extends Phaser.Scene {
