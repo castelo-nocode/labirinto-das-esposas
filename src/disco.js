@@ -1,7 +1,7 @@
 // MODO FESTA: qualquer jogador aperta START (+) ou a tecla P (no celular, o botão 🪩).
 // Os dois times param, um globo de discoteca desce, as luzes de boate acendem e todo mundo dança.
-// Aperte de novo para voltar ao jogo. A música pode ser a batida padrão ou um arquivo escolhido
-// no título ("Música da festa"); o arquivo fica guardado neste navegador.
+// Aperte de novo para voltar ao jogo. A música vem de CONFIG.festa.musica (em assets/), ou de um
+// arquivo escolhido no título (botão "Festa"), que fica guardado neste navegador e tem prioridade.
 (function () {
   const { W, H, txt } = G;
   const COLORS = [0xff6f9c, 0xa98bff, 0x5ee6ff, 0xfff27a, 0x7dff9a, 0xff9a5e];
@@ -49,13 +49,19 @@
       inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) this.choose(k, f).then(() => done && done()); };
       inp.click();
     },
-    has(k) { return !!this.custom[k]; },
-    label(k, fallback) { const c = this.custom[k]; return c ? c.name.replace(/\.[^.]+$/, '').slice(0, 16) : fallback; },
+    // música que já vem no jogo (config.js), usada quando ninguém escolheu um arquivo
+    builtin(k) { const c = CONFIG[k]; return c && c.musica ? c : null; },
+    has(k) { return !!(this.custom[k] || this.builtin(k)); },
+    label(k, fallback) {
+      const c = this.custom[k], b = this.builtin(k);
+      return c ? c.name.replace(/\.[^.]+$/, '').slice(0, 16) : b ? b.nome || b.musica : fallback;
+    },
     play(k, scene, fromStart) {
-      const c = this.custom[k];
-      if (!c) return false;
+      const c = this.custom[k], b = this.builtin(k);
+      const url = c ? c.url : b ? window.ASSET(b.musica) : null;
+      if (!url) return false;
       let a = this.audio[k];
-      if (!a) { a = this.audio[k] = new Audio(c.url); a.loop = true; }
+      if (!a) { a = this.audio[k] = new Audio(url); a.loop = true; }
       if (fromStart) a.currentTime = 0;
       a.muted = this.muted || (scene && scene.sound.mute);
       a.volume = 0.9;

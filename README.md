@@ -35,8 +35,9 @@ arquivos jogáveis:
 python3 tools/build.py
 ```
 
-As músicas da festa e dos créditos são escolhidas na tela de título (botões "Festa" e "Créditos").
-O arquivo de áudio fica guardado no navegador daquele computador.
+As músicas da festa e dos créditos já vêm no jogo (`festa.musica` e `creditos.musica` no `config.js`,
+arquivos em `assets/`). Para trocar só num computador, use os botões "Festa" e "Créditos" da tela
+de título: o arquivo escolhido fica guardado no navegador e passa na frente do que vem no jogo.
 
 A página `roteiro/index.html` traz o roteiro para os noivos montarem a sua aventura com a ajuda de uma IA.
 
@@ -45,7 +46,9 @@ A página `roteiro/index.html` traz o roteiro para os noivos montarem a sua aven
 - `src/` — o código do jogo (Phaser 3)
 - `assets/` — imagens, músicas e sons já prontos para o jogo
 - `tools/` — scripts que geram os desenhos e sons e montam os arquivos de `dist/`
-- `fonte_assets/` — imagens originais usadas como base
+- `fonte_assets/` — imagens e áudios originais usados como base (os áudios grandes ficam fora do git)
+- `dist/` — os arquivos jogáveis, gerados por `tools/build.py`
+- `roteiro/` — página com o roteiro para os noivos montarem a aventura
 - `prints/` — telas do jogo
 
 ## Créditos e licenças
@@ -55,3 +58,5 @@ A página `roteiro/index.html` traz o roteiro para os noivos montarem a sua aven
   licença MIT (veja `fonte_assets/LICENSE-monster-tamer.txt`).
 - Fontes: Press Start 2P e VT323, licença SIL Open Font License.
 - A batida da festa e a vinheta de encontro foram compostas para este jogo (`tools/festa.py`, `tools/vinheta.py`).
+- Música da festa: "MC POZE NOS ANOS 80", do canal PMM. Música dos créditos: "Predador de Perereca (1982)",
+  do canal BLOW RECORDS. Não são de licença livre: o uso é só para a festa, sem autorização para redistribuir.

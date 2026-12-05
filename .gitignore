@@ -1,5 +1,6 @@
 # áudios originais grandes (as versões comprimidas usadas pelo jogo estão em assets/)
 fonte_assets/*.wav
+fonte_assets/*.mp3
 __pycache__/
 *.pyc
 .DS_Store

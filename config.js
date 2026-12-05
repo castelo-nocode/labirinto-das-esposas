@@ -143,14 +143,17 @@ window.CONFIG = {
   },
 
   // MODO FESTA (L1 ou R1 no controle, P no teclado, 🪩 no celular)
-  // A música é escolhida no título, em "Música da festa". bpm = batidas por minuto dela,
-  // para as luzes e a dança irem no ritmo (a batida padrão é 120).
-  festa: { bpm: 120 },
+  // musica = arquivo em assets/ que toca na festa ('' = batida padrão). No título, o botão
+  // "Festa" troca por outro arquivo só naquele navegador. bpm = batidas por minuto da música,
+  // para as luzes e a dança irem no ritmo (MC Poze nos anos 80 ≈ 128; a batida padrão é 120).
+  festa: { musica: 'musica_festa_poze.mp3', nome: 'MC Poze anos 80', bpm: 128 },
 
-  // CRÉDITOS: rolam quando um time escapa do templo. A música é escolhida no título,
-  // em "Música dos créditos". Os times, os maridos e os magos entram sozinhos;
-  // aqui vão as linhas extras: ['função', 'nome'].
+  // CRÉDITOS: rolam quando um time escapa do templo. musica = arquivo em assets/
+  // ('' = música do título); o botão "Créditos" do título troca por outro arquivo.
+  // Os times, os maridos e os magos entram sozinhos; aqui vão as linhas extras: ['função', 'nome'].
   creditos: {
+    musica: 'musica_creditos_predador.mp3',
+    nome: 'Predador (1982)',
     linhas: [
       ['Ideia e direção', 'Nego'],
       ['Roteiros das aventuras', 'Os maridos'],
